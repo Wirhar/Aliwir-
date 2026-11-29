@@ -7,7 +7,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /** Заглушка: показывает название карточки. Заменяется реальными активностями. */
-public class PlaceholderActivity extends Activity {
+// было:  public class PlaceholderActivity extends Activity {
+public class PlaceholderActivity extends BaseActivity {
 
     public static final String EXTRA_TITLE = "title";
 

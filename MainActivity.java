@@ -17,7 +17,8 @@ import java.util.List;
  * - На каждой странице 4 карточки для запуска активностей.
  * - Стартовая страница — в центре, свайп в обе стороны.
  */
-public class MainActivity extends Activity {
+// было:  public class MainActivity extends Activity {
+public class MainActivity extends BaseActivity {
 
     private ViewPager2 pager;
     private LinearLayout dots;

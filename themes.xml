@@ -1,6 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.App" parent="android:Theme.Material.Light">
-        <item name="android:colorPrimary">@color/primary</item>
+    <style name="Theme.Aliwir" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#1E1E26</item>
+        <item name="android:colorAccent">#7C4DFF</item>
+        <item name="android:statusBarColor">#101014</item>
+        <item name="android:navigationBarColor">#101014</item>
+        <item name="android:windowBackground">#101014</item>
     </style>
 </resources>

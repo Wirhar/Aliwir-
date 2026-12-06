@@ -7,14 +7,14 @@
     android:background="#1E1E1E">
 
     <android.widget.Toolbar
-        android:id="@+id/trash_toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="#16213E"
-        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
-        app:popupTheme="@style/ThemeOverlay.AppCompat.Dark"
-        app:title="Корзина"
-        app:titleTextColor="#FFFFFF" />
+    android:id="@+id/trash_toolbar"
+    android:layout_width="match_parent"
+    android:layout_height="?android:attr/actionBarSize"
+    android:background="#16213E"
+    android:theme="@android:style/ThemeOverlay.Material.Dark.ActionBar"
+    android:popupTheme="@android:style/ThemeOverlay.Material.Dark"
+    android:title="Корзина"
+    android:titleTextColor="#FFFFFF" />
 
     <TextView
         android:id="@+id/trash_info"

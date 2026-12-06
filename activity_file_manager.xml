@@ -1,22 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout 
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="#1E1E1E">
 
-    <!-- Toolbar: используем androidx версию для поддержки app: атрибутов -->
-    <androidx.appcompat.widget.Toolbar
+    <!-- Toolbar: системный android.widget.Toolbar — как ожидает BaseActivity -->
+    <android.widget.Toolbar
         android:id="@+id/fm_toolbar"
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
+        android:layout_height="?android:attr/actionBarSize"
         android:background="#16213E"
-        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
-        app:popupTheme="@style/ThemeOverlay.AppCompat.Dark"
-        app:title="Файлы"
-        app:titleTextColor="#FFFFFF" />
+        android:theme="@android:style/ThemeOverlay.Material.Dark.ActionBar"
+        android:popupTheme="@android:style/ThemeOverlay.Material.Dark"
+        android:title="Файлы"
+        android:titleTextColor="#FFFFFF" />
 
     <!-- Блок выбора источника -->
     <LinearLayout

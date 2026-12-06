@@ -33,7 +33,7 @@ public final class PagesCatalog {
   private PagesCatalog() {
   }
 
-  /** 5 страниц × 4 карточки; стартовая — центральная (индекс 2). */
+    /** 5 страниц × 4 карточки; стартовая — центральная (индекс 2). */
   public static List<Page> build() {
     List<Page> pages = new ArrayList<>();
     for (int p = 0; p < 5; p++) {
@@ -44,6 +44,12 @@ public final class PagesCatalog {
       }
       pages.add(new Page("Страница " + (p + 1), cards));
     }
+
+    // ★ Принцип Barsic: реальная активность вместо заглушки.
+    // Индекс 2 — стартовая (центральная) страница, карточка 0 — левая верхняя.
+    pages.get(2).cards[0] =
+        new Card("Файлы", R.drawable.ic_folder, FileManagerActivity.class);
+
     return pages;
   }
 }

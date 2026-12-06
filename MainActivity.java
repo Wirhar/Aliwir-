@@ -45,7 +45,7 @@ public class MainActivity extends BaseActivity {
         dots = findViewById(R.id.page_indicator);
         pageLabel = findViewById(R.id.page_label);
 
-        //pager.setAdapter(new PagesAdapter(this, pages));
+        pager.setAdapter(new PagesAdapter(this, pages));
         pager.setOffscreenPageLimit(1);
         pager.setCurrentItem(startPage, false);
 

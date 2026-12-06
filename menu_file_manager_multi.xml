@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/fm_multi_select_all"
+        android:title="Выбрать всё"
+        android:icon="@drawable/ic_check"
+        android:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/fm_multi_download"
+        android:title="Скачать"
+        android:icon="@drawable/ic_download"
+        android:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/fm_multi_copy"
+        android:title="Копировать"
+        android:icon="@drawable/ic_file_generic"
+        android:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/fm_multi_move"
+        android:title="Переместить"
+        android:icon="@drawable/ic_folder"
+        android:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/fm_multi_paste"
+        android:title="Вставить"
+        android:icon="@drawable/ic_paste"
+        android:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/fm_multi_compress"
+        android:title="Сжатие"
+        android:icon="@drawable/ic_file_archive"
+        android:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/fm_multi_delete"
+        android:title="Удалить"
+        android:icon="@drawable/ic_delete"
+        android:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/fm_multi_pick_done"
+        android:title="✓ Выбрать"
+        android:icon="@drawable/ic_check"
+        android:showAsAction="ifRoom"
+        android:visible="false" />
+    <item
+        android:id="@+id/fm_multi_pick_zip"
+        android:title="🗜 В ZIP"
+        android:icon="@drawable/ic_file_archive"
+        android:showAsAction="ifRoom"
+        android:visible="false" />
+</menu>

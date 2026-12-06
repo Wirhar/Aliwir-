@@ -40,7 +40,14 @@
         <activity
             android:name=".FileManagerActivity"
             android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Mealse.FileManager" />
+
+        <activity
+            android:name=".TrashActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Mealse.FileManager" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

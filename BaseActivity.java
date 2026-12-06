@@ -10,7 +10,7 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Toolbar;
 
-import androidx.annotation.Nullable;
+//import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -76,7 +76,7 @@ public abstract class BaseActivity extends Activity {
   // ============================================================
 
   @Override
-  protected void onCreate(@Nullable Bundle savedInstanceState) {
+     protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
 
     // Android 15+ принудительно включает edge-to-edge — выключаем.

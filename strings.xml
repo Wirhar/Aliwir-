@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Aliwir</string>
-    <string name="hello_world">Hello, World!</string>
+    <string name="file_manager_title">Файлы</string>
+    <string name="file_manager_trash">Корзина</string>
+    <string name="file_manager_source_device">📱 Это устройство</string>
+    <string name="file_manager_source_app">📦 Приложение</string>
+    <string name="file_manager_connecting">Подключение…</string>
+    <string name="file_manager_error_denied">Узел не дал доступ к файлам</string>
+    <string name="file_manager_error_network">Нет связи с узлом</string>
 </resources>

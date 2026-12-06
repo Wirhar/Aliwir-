@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Базовая тема Aliwir (framework, без AppCompat) -->
+    <style name="Theme.Aliwir" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#1E1E26</item>
+        <item name="android:colorPrimaryDark">#101014</item>
+        <item name="android:colorAccent">#7C4DFF</item>
+        <item name="android:statusBarColor">#101014</item>
+        <item name="android:navigationBarColor">#101014</item>
+        <item name="android:windowBackground">#101014</item>
+    </style>
+
+    <!-- Было Theme.AppCompat.Light → framework Material.Light -->
+    <style name="Theme.Mealse.FileManager" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#16213E</item>
+        <item name="android:colorPrimaryDark">#0F3460</item>
+        <item name="android:colorAccent">#4C51BF</item>
+        <item name="android:windowBackground">#1A1A2E</item>
+    </style>
+
+    <!-- Было Theme.AppCompat.DayNight.NoActionBar → framework DeviceDefault.DayNight (API 29+) -->
+    <style name="Theme.Mealse.NoActionBar" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:colorPrimary">#16213E</item>
+        <item name="android:colorPrimaryDark">#0F3460</item>
+        <item name="android:colorAccent">#4C51BF</item>
+    </style>
+
+    <style name="Theme.Mealse.Fullscreen" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
+
+    <style name="TextEditorTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#1A1A2E</item>
+        <item name="android:colorAccent">#4C51BF</item>
+    </style>
+
+</resources>

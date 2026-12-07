@@ -7,7 +7,6 @@ import android.os.SystemClock;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -18,10 +17,10 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.List;
 
 /**
- * Адаптер страниц с карточками для ViewPager2.
- * Принцип перенесён из Barsic (MenuActionsFragment):
- * клик по карточке → лог → явный Intent → startActivity().
- * Карточка с target == null открывает PlaceholderActivity с её названием.
+ * Адаптер страниц для ViewPager2.
+ * Карточки во всю строку — как в Barsic (page_menu_actions.xml):
+ * эмодзи слева, заголовок + подзаголовок, стрелка ▶ справа.
+ * Клик → лог → явный Intent → startActivity() (принцип MenuActionsFragment).
  */
 public class PagesAdapter extends RecyclerView.Adapter<PagesAdapter.PageHolder> {
 
@@ -52,14 +51,28 @@ public class PagesAdapter extends RecyclerView.Adapter<PagesAdapter.PageHolder> 
     @Override
     public void onBindViewHolder(@NonNull PageHolder holder, int position) {
         PagesCatalog.Page page = pages.get(position);
-        for (int i = 0; i < holder.cardViews.length && i < page.cards.length; i++) {
-            bindCard(holder.cardViews[i], page.cards[i]);
+        holder.container.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(holder.container.getContext());
+        for (PagesCatalog.Card card : page.cards) {
+            // inflate с parent, attachToRoot=false — сохраняется marginBottom=12dp
+            View cardView = inflater.inflate(R.layout.item_card, holder.container, false);
+            bindCard(cardView, card);
+            holder.container.addView(cardView);
         }
     }
 
     private void bindCard(View cardView, PagesCatalog.Card card) {
-        ((ImageView) cardView.findViewById(R.id.card_icon)).setImageResource(card.iconRes);
+        ((TextView) cardView.findViewById(R.id.card_icon)).setText(card.icon);
         ((TextView) cardView.findViewById(R.id.card_title)).setText(card.title);
+
+        TextView subtitle = cardView.findViewById(R.id.card_subtitle);
+        if (card.subtitle == null || card.subtitle.isEmpty()) {
+            subtitle.setVisibility(View.GONE);
+        } else {
+            subtitle.setVisibility(View.VISIBLE);
+            subtitle.setText(card.subtitle);
+        }
+
         cardView.setOnClickListener(v -> openCard(card));
     }
 
@@ -90,23 +103,13 @@ public class PagesAdapter extends RecyclerView.Adapter<PagesAdapter.PageHolder> 
         return pages.size();
     }
 
-    /** Страница: 2 ряда по 2 карточки (item_page.xml + item_card.xml). */
+    /** Страница: вертикальный контейнер карточек во всю строку. */
     static class PageHolder extends RecyclerView.ViewHolder {
-        final View[] cardViews = new View[4];
+        final LinearLayout container;
 
         PageHolder(@NonNull View pageView) {
             super(pageView);
-            LinearLayout row0 = pageView.findViewById(R.id.row_0);
-            LinearLayout row1 = pageView.findViewById(R.id.row_1);
-            LayoutInflater inflater = LayoutInflater.from(pageView.getContext());
-            for (int i = 0; i < cardViews.length; i++) {
-                LinearLayout row = (i < 2) ? row0 : row1;
-                // inflate с parent, но attachToRoot=false — сохраняются
-                // layout_weight/0dp из item_card.xml (карточки делят ряд поровну)
-                View card = inflater.inflate(R.layout.item_card, row, false);
-                row.addView(card);
-                cardViews[i] = card;
-            }
+            container = pageView.findViewById(R.id.cards_container);
         }
     }
 }

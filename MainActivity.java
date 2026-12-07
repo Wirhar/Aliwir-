@@ -37,10 +37,7 @@ public class MainActivity extends BaseActivity {
 
         pages = PagesCatalog.build();
         startPage = pages.size() / 2; // центр: свайп и влево, и вправо
-
-        // Панель управления вместо заголовка — кнопки добавятся позже
-        LinearLayout controlPanel = findViewById(R.id.control_panel);
-
+        
         pager = findViewById(R.id.pager);
         dots = findViewById(R.id.page_indicator);
         pageLabel = findViewById(R.id.page_label);
@@ -49,16 +46,10 @@ public class MainActivity extends BaseActivity {
         pager.setOffscreenPageLimit(1);
         pager.setCurrentItem(startPage, false);
 
-        buildDots();
-        updateIndicator(startPage);
+        
+        
 
-        pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
-            @Override
-            public void onPageSelected(int position) {
-                updateIndicator(position);
-                log.log("page → " + (position + 1) + "/" + pages.size());
-            }
-        });
+        
     }
 
     private void buildDots() {

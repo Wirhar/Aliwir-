@@ -6,24 +6,6 @@
     android:orientation="vertical"
     android:background="#101014">
 
-    <!-- Панель управления вместо заголовка (кнопки добавятся позже) -->
-    <androidx.cardview.widget.CardView
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_margin="8dp"
-        app:cardCornerRadius="12dp"
-        app:cardBackgroundColor="#1E1E26"
-        app:cardElevation="4dp">
-        <LinearLayout
-            android:id="@+id/control_panel"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp" />
-    </androidx.cardview.widget.CardView>
-
     <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/pager"
         android:layout_width="match_parent"

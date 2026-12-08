@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Базовая тема Aliwir (framework, без AppCompat) -->
     <style name="Theme.Aliwir" parent="android:Theme.Material.NoActionBar">
@@ -34,9 +34,21 @@
         <item name="android:windowBackground">#000000</item>
     </style>
 
-    <style name="TextEditorTheme" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#1A1A2E</item>
-        <item name="android:colorAccent">#4C51BF</item>
+    <style name="TextEditorTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+
+        <item name="colorPrimary">#16213e</item>
+        <item name="colorPrimaryDark">#0f3460</item>
+        <item name="colorAccent">#4285f4</item>
+
+        <item name="android:windowBackground">#1a1a2e</item>
+        <item name="android:statusBarColor" tools:targetApi="l">#0f3460</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+
+        <!-- ★ Защита от edge-to-edge -->
+        <item name="android:windowDrawsSystemBarBackgrounds" tools:targetApi="l">true</item>
+        <item name="android:windowTranslucentStatus" tools:targetApi="l">false</item>
     </style>
 
 </resources>

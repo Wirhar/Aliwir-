@@ -48,7 +48,28 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.FileManager" />
+        
+        <activity
+            android:name=".ImagePreviewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Mealse.Fullscreen"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
 
+        <activity
+            android:name=".MAS_VideoPlayerActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.Mealse.Fullscreen"
+            android:parentActivityName=".filemanager.ui.FileManagerActivity" />
+
+        <activity
+            android:name=".MAS_TextEditor"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:launchMode="singleTop"
+            android:theme="@style/TextEditorTheme" />
+        
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.example.aliwir.fileprovider"

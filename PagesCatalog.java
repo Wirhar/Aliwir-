@@ -4,16 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Единственное место, где описываются страницы и карточки.
- * Карточки как в Barsic: эмодзи-иконка, заголовок, подзаголовок.
- * Чтобы подключить реальную активность — замени null на её класс.
+ * Единственное место, где описываются страницы и карточки. Карточки как в Barsic: эмодзи-иконка, заголовок, подзаголовок. Чтобы подключить реальную активность — замени null на её класс.
  */
 public final class PagesCatalog {
 
   public static final class Card {
     public final String title;
     public final String subtitle;
-    public final String icon;     // эмодзи, как в Barsic (🌐 📂 📄)
+    public final String icon; // эмодзи, как в Barsic (🌐 📂 📄)
     public final Class<?> target; // null → PlaceholderActivity
 
     public Card(String title, String subtitle, String icon, Class<?> target) {
@@ -50,11 +48,12 @@ public final class PagesCatalog {
     }
 
     // ★ Карточка один в один как в Barsic: те же иконка и тексты
-    pages.get(2).cards[0] = new Card(
-        "Файловый менеджер",
-        "Просмотр и управление файлами",
-        "📂",
+    pages.get(2).cards[0] = new Card("Файловый менеджер", "Просмотр и управление файлами", "📂",
         FileManagerActivity.class);
+
+    // ★ Под карточкой файлового менеджера — сопряжение Wi-Fi Direct
+    pages.get(2).cards[1] = new Card("Wi-Fi Direct", "Сопряжение и передача файлов", "📡",
+        WifiDirectActivity.class);
 
     return pages;
   }

@@ -3,7 +3,7 @@ package com.example.aliwir;
 import android.app.Application;
 import android.os.Build;
 
-public class AliwirApp extends Application {
+public class AliwirApp extends MealseApp {
     @Override
     public void onCreate() {
         super.onCreate();

@@ -3,17 +3,30 @@
     xmlns:tools="http://schemas.android.com/tools"
     package="com.example.aliwir">
 
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
+    <!-- Хранилище (как было) -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
+    <!-- ★ Сеть / Wi-Fi Direct -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="33" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
 
     <application
         android:name=".AliwirApp"
@@ -23,19 +36,17 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/Aliwir2_96"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.App">
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
+
+        <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".PlaceholderActivity"
-            android:exported="false" />
+
+        <activity android:name=".PlaceholderActivity" android:exported="false" />
 
         <activity
             android:name=".FileManagerActivity"
@@ -48,28 +59,50 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.FileManager" />
-        
+
+        <!-- ★ Экран сопряжения Wi-Fi Direct -->
+        <activity
+            android:name=".WifiDirectActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Mealse.NoActionBar" />
+
+        <!-- ★ Чат (передача файлов) -->
+        <activity
+            android:name=".ChatActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Mealse.NoActionBar" />
+
+        <!-- ★ Внутренние просмотрщики -->
         <activity
             android:name=".ImagePreviewActivity"
             android:exported="false"
-            android:theme="@style/Theme.Mealse.Fullscreen"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Mealse.Fullscreen" />
 
         <activity
             android:name=".MAS_VideoPlayerActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="sensor"
-            android:theme="@style/Theme.Mealse.Fullscreen"
-            android:parentActivityName=".filemanager.ui.FileManagerActivity" />
+            android:theme="@style/Theme.Mealse.Fullscreen" />
 
         <activity
             android:name=".MAS_TextEditor"
             android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden"
             android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/TextEditorTheme" />
-        
+
+        <!-- HTTP-сигналы/доставка (константы ACTION_SIGNAL использует MealseApp) -->
+        <service
+            android:name=".ServerService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.example.aliwir.fileprovider"
@@ -85,5 +118,4 @@
             android:authorities="${applicationId}.androidx-startup"
             tools:node="remove" />
     </application>
-
 </manifest>

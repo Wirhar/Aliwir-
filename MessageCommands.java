@@ -324,7 +324,9 @@ public final class MessageCommands {
 
         convRepo.updateLastMessage(conversationId, finalMessageId, msg.getPreview(), finalNow);
         convRepo.touchUpdatedAt(conversationId);
-
+        // ★ UI узнаёт о появлении исходящего сообщения сразу, без гонки 150 мс.
+        MessengerEvents.sendMessageNew(appCtx, conversationId, finalMessageId);
+        
         enqueueForAllParticipants(appCtx, log, convRepo, partRepo, outboxRepo, conversationId,
             finalMessageId, selfFp, selfDeviceId, finalCallId);
 
@@ -525,8 +527,7 @@ public final class MessageCommands {
       return;
 
     for (String httpKey : httpNodeKeys) {
-      List<com.example.aliwir.OutboxEntity> pending = outboxRepo
-          .getByTarget(httpKey);
+      List<com.example.aliwir.OutboxEntity> pending = outboxRepo.getByTarget(httpKey);
       if (pending == null || pending.isEmpty())
         continue;
 

@@ -14,17 +14,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Адаптер для списка Wi-Fi Direct-пиров.
- * Ключ строки — deviceAddress (MAC). Дублей быть не должно —
- * WifiP2pManager отдаёт уникальные адреса.
+ * Адаптер для списка Wi-Fi Direct-пиров. Ключ строки — deviceAddress (MAC). Дублей быть не должно — WifiP2pManager отдаёт уникальные адреса.
  */
 public class WifiDirectPeerAdapter extends BaseAdapter {
 
   private final Context context;
   private final List<Peer> peers = new ArrayList<>();
+  private final NodeManager nodeManager;
 
   public WifiDirectPeerAdapter(Context context) {
     this.context = context;
+    this.nodeManager = new NodeManager(context);
   }
 
   @Override
@@ -40,9 +40,7 @@ public class WifiDirectPeerAdapter extends BaseAdapter {
   @Override
   public long getItemId(int position) {
     Peer p = peers.get(position);
-    return p != null && p.deviceAddress != null
-        ? p.deviceAddress.hashCode()
-        : position;
+    return p != null && p.deviceAddress != null ? p.deviceAddress.hashCode() : position;
   }
 
   private static class ViewHolder {
@@ -55,8 +53,8 @@ public class WifiDirectPeerAdapter extends BaseAdapter {
   public View getView(int position, View convertView, ViewGroup parent) {
     ViewHolder holder;
     if (convertView == null) {
-      convertView = LayoutInflater.from(context)
-          .inflate(R.layout.list_item_wifi_peer, parent, false);
+      convertView = LayoutInflater.from(context).inflate(R.layout.list_item_wifi_peer, parent,
+          false);
       holder = new ViewHolder();
       holder.tvName = convertView.findViewById(R.id.tv_peer_name);
       holder.tvAddress = convertView.findViewById(R.id.tv_peer_address);
@@ -67,9 +65,21 @@ public class WifiDirectPeerAdapter extends BaseAdapter {
     }
 
     Peer peer = getItem(position);
-    if (peer == null) return convertView;
+    if (peer == null)
+      return convertView;
 
-    holder.tvName.setText(peer.deviceName != null ? peer.deviceName : "Неизвестно");
+    // было: holder.tvName.setText(peer.deviceName != null ? peer.deviceName : "Неизвестно");
+    String displayName = peer.deviceName != null ? peer.deviceName : "Неизвестно";
+    try {
+      if (peer.deviceAddress != null) {
+        TrustedNode node = nodeManager.findByIpPort(peer.deviceAddress, 0);
+        if (node != null && node.getName() != null && !node.getName().isEmpty()) {
+          displayName = node.getName();
+        }
+      }
+    } catch (Exception ignored) {
+    }
+    holder.tvName.setText(displayName);
     holder.tvAddress.setText(peer.deviceAddress != null ? peer.deviceAddress : "—");
 
     String statusText;
@@ -113,7 +123,8 @@ public class WifiDirectPeerAdapter extends BaseAdapter {
 
   public void replaceAll(List<Peer> newPeers) {
     peers.clear();
-    if (newPeers != null) peers.addAll(newPeers);
+    if (newPeers != null)
+      peers.addAll(newPeers);
     notifyDataSetChanged();
   }
 }

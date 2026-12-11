@@ -32,6 +32,16 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
  * Адаптер сообщений.
  *
@@ -222,9 +232,7 @@ public class MessageAdapter extends BaseAdapter {
       h.body.setVisibility(View.VISIBLE);
       h.attachment.setVisibility(View.GONE);
       h.attachment.setOnClickListener(null);
-      if (h.attachThumb != null) {
-        Glide.with(context).clear(h.attachThumb);
-      }
+      clearThumb(h.attachThumb);
       h.time.setText("");
     } else {
       h.sender.setVisibility(View.GONE);
@@ -295,12 +303,11 @@ public class MessageAdapter extends BaseAdapter {
       if (isImage && fileExists && attachThumb != null) {
         attachThumb.setVisibility(View.VISIBLE);
         attachIcon.setVisibility(View.GONE);
-        Glide.with(context).load(file).diskCacheStrategy(DiskCacheStrategy.NONE)
-            .skipMemoryCache(true).centerCrop().into(attachThumb);
+        loadThumb(attachThumb, file);
       } else {
         if (attachThumb != null) {
           attachThumb.setVisibility(View.GONE);
-          Glide.with(context).clear(attachThumb);
+          clearThumb(attachThumb);
         }
         attachIcon.setVisibility(View.VISIBLE);
         attachIcon.setText(iconForMime(mime, name));
@@ -312,9 +319,7 @@ public class MessageAdapter extends BaseAdapter {
       body.setText(m.getBody() != null ? m.getBody() : "");
       attachment.setVisibility(View.GONE);
       attachment.setOnClickListener(null);
-      if (attachThumb != null) {
-        Glide.with(context).clear(attachThumb);
-      }
+      clearThumb(attachThumb);
     }
   }
 
@@ -333,6 +338,54 @@ public class MessageAdapter extends BaseAdapter {
       return prefs.getInt(KEY_PROGRESS_PREFIX + messageId, 0);
     } catch (Exception e) {
       return 0;
+    }
+  }
+
+  // ★ Превью картинок без Glide (в проекте битый Glide — нет GifDrawable).
+  private static final ExecutorService THUMB_EXEC = Executors.newFixedThreadPool(2);
+  private static final Handler THUMB_UI = new Handler(Looper.getMainLooper());
+
+  /** Декодирует уменьшенную копию и ставит в ImageView с защитой от переиспользования. */
+  private void loadThumb(ImageView iv, File file) {
+    final String path = file.getAbsolutePath();
+    iv.setTag(path);
+    iv.setImageBitmap(null);
+    THUMB_EXEC.execute(() -> {
+      final Bitmap bmp = decodeThumb(path);
+      THUMB_UI.post(() -> {
+        if (path.equals(iv.getTag())) {
+          if (bmp != null)
+            iv.setImageBitmap(bmp);
+        } else if (bmp != null) {
+          bmp.recycle();
+        }
+      });
+    });
+  }
+
+  private static Bitmap decodeThumb(String path) {
+    try {
+      BitmapFactory.Options o = new BitmapFactory.Options();
+      o.inJustDecodeBounds = true;
+      BitmapFactory.decodeFile(path, o);
+      int maxSide = Math.max(o.outWidth, o.outHeight);
+      int sample = 1;
+      while (maxSide / sample > 240)
+        sample *= 2;
+      o.inJustDecodeBounds = false;
+      o.inSampleSize = sample;
+      o.inPreferredConfig = Bitmap.Config.RGB_565;
+      return BitmapFactory.decodeFile(path, o);
+    } catch (Throwable t) {
+      return null;
+    }
+  }
+
+  /** Сброс превью при переиспользовании строки (замена Glide.clear). */
+  private static void clearThumb(ImageView iv) {
+    if (iv != null) {
+      iv.setImageBitmap(null);
+      iv.setTag(null);
     }
   }
 

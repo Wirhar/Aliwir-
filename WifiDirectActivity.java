@@ -20,15 +20,9 @@ import java.util.concurrent.Executors;
 /**
  * Экран сопряжения Wi-Fi Direct (перенос из Mealse + доработки Aliwir).
  *
- * ★ Новое относительно Mealse:
- *  - долгий тап по подключённому контакту → меню:
- *      🔐 выдать/отозвать доступ к внутреннему файловому менеджеру (RemoteFsAuth),
- *      ✏️ переименовать контакт (NodeManager),
- *      💬 открыть чат для передачи файлов (ChatActivity);
- *  - кнопка внизу → внутренний файловый менеджер.
+ * ★ Новое относительно Mealse: - долгий тап по подключённому контакту → меню: 🔐 выдать/отозвать доступ к внутреннему файловому менеджеру (RemoteFsAuth), ✏️ переименовать контакт (NodeManager), 💬 открыть чат для передачи файлов (ChatActivity); - кнопка внизу → внутренний файловый менеджер.
  *
- * Принятые файлы чата сохраняются MessageReceiver'ом в
- * getFilesDir()/messenger/attachments/<convId>/ — видно в ФМ («📦 Приложение»).
+ * Принятые файлы чата сохраняются MessageReceiver'ом в getFilesDir()/messenger/attachments/<convId>/ — видно в ФМ («📦 Приложение»).
  */
 public class WifiDirectActivity extends BaseActivity {
 
@@ -100,8 +94,8 @@ public class WifiDirectActivity extends BaseActivity {
       listWifiPeers.setAdapter(wifiPeerAdapter);
 
       // Клик — подключение (выбор роли GO/клиент)
-      listWifiPeers.setOnItemClickListener((parent, view, position, id) ->
-          onPeerSelected(wifiPeerAdapter.getItem(position)));
+      listWifiPeers.setOnItemClickListener(
+          (parent, view, position, id) -> onPeerSelected(wifiPeerAdapter.getItem(position)));
 
       // ★ Долгий тап по подключённому контакту — меню доступа/имени/чата
       listWifiPeers.setOnItemLongClickListener((parent, view, position, id) -> {
@@ -113,8 +107,8 @@ public class WifiDirectActivity extends BaseActivity {
       btnDisconnect.setOnClickListener(v -> onDisconnectClicked());
 
       // ★ Кнопка внизу: внутренний файловый менеджер
-      btnOpenFileManager.setOnClickListener(v ->
-          startActivity(new Intent(this, FileManagerActivity.class)));
+      btnOpenFileManager
+          .setOnClickListener(v -> startActivity(new Intent(this, FileManagerActivity.class)));
 
       subscribeListener();
       updateStatusFromState();
@@ -187,9 +181,10 @@ public class WifiDirectActivity extends BaseActivity {
           tvStatus.setTextColor(0xFF38A169);
           btnDisconnect.setEnabled(true);
           saveWifiDirectNode(remote, isGroupOwner);
-          Toast.makeText(WifiDirectActivity.this,
-              "Подключено. Долгий тап по устройству — доступ, имя, чат",
-              Toast.LENGTH_LONG).show();
+          Toast
+              .makeText(WifiDirectActivity.this,
+                  "Подключено. Долгий тап по устройству — доступ, имя, чат", Toast.LENGTH_LONG)
+              .show();
         });
       }
 
@@ -280,14 +275,11 @@ public class WifiDirectActivity extends BaseActivity {
           wifiDirectManager.connect(peer, true);
           tvStatus.setText("Подключение к " + peer.deviceName + " (GO)...");
           tvStatus.setTextColor(0xFFDD6B20);
-        })
-        .setNeutralButton("Я клиент", (d, w) -> {
+        }).setNeutralButton("Я клиент", (d, w) -> {
           wifiDirectManager.connect(peer, false);
           tvStatus.setText("Подключение к " + peer.deviceName + " (клиент)...");
           tvStatus.setTextColor(0xFFDD6B20);
-        })
-        .setNegativeButton("Отмена", null)
-        .show();
+        }).setNegativeButton("Отмена", null).show();
   }
 
   private void onDisconnectClicked() {
@@ -354,13 +346,9 @@ public class WifiDirectActivity extends BaseActivity {
 
   private void showNodeMenu(TrustedNode node) {
     boolean granted = remoteFsAuth.isGranted(node.getKey());
-    String[] items = {
-        granted ? "🚫 Отозвать доступ к файлам" : "🔐 Разрешить доступ к файлам",
-        "✏️ Переименовать контакт",
-        "💬 Открыть чат (передача файлов)"
-    };
-    new AlertDialog.Builder(this)
-        .setTitle(node.getName() != null ? node.getName() : "Контакт")
+    String[] items = { granted ? "🚫 Отозвать доступ к файлам" : "🔐 Разрешить доступ к файлам",
+        "✏️ Переименовать контакт", "💬 Открыть чат (передача файлов)" };
+    new AlertDialog.Builder(this).setTitle(node.getName() != null ? node.getName() : "Контакт")
         .setItems(items, (d, w) -> {
           if (w == 0)
             toggleFileAccess(node);
@@ -368,16 +356,13 @@ public class WifiDirectActivity extends BaseActivity {
             askRenameNode(node);
           else if (w == 2)
             openChatWithNode(node);
-        })
-        .setNegativeButton("Отмена", null)
-        .show();
+        }).setNegativeButton("Отмена", null).show();
   }
 
   /** Выдача/отзыв доступа к внутреннему файловому менеджеру этого устройства. */
   private void toggleFileAccess(TrustedNode node) {
     boolean granted = remoteFsAuth.isGranted(node.getKey());
-    boolean ok = granted
-        ? remoteFsAuth.revokeAccess(node.getKey())
+    boolean ok = granted ? remoteFsAuth.revokeAccess(node.getKey())
         : remoteFsAuth.grantAccess(node.getKey());
     Toast.makeText(this,
         ok ? (granted ? "Доступ отозван" : "✅ Доступ к файлам разрешён") : "Ошибка сохранения",
@@ -387,9 +372,7 @@ public class WifiDirectActivity extends BaseActivity {
   private void askRenameNode(TrustedNode node) {
     EditText input = new EditText(this);
     input.setText(node.getName());
-    new AlertDialog.Builder(this)
-        .setTitle("Имя контакта")
-        .setView(input)
+    new AlertDialog.Builder(this).setTitle("Имя контакта").setView(input)
         .setPositiveButton("Сохранить", (d, w) -> {
           String name = input.getText().toString().trim();
           if (name.isEmpty()) {
@@ -398,19 +381,21 @@ public class WifiDirectActivity extends BaseActivity {
           }
           node.setName(name);
           boolean ok = nodeManager.saveNode(node);
-          Toast.makeText(this, ok ? "✅ Переименовано" : "Ошибка сохранения",
-              Toast.LENGTH_SHORT).show();
-        })
-        .setNegativeButton("Отмена", null)
-        .show();
+          Toast.makeText(this, ok ? "✅ Переименовано" : "Ошибка сохранения", Toast.LENGTH_SHORT)
+              .show();
+        }).setNegativeButton("Отмена", null).show();
+    boolean ok = nodeManager.saveNode(node);
+    if (ok && wifiPeerAdapter != null) {
+      wifiPeerAdapter.notifyDataSetChanged();
+    }
   }
 
   /** Открывает (создавая при необходимости) PRIVATE-чат с контактом. */
   private void openChatWithNode(TrustedNode node) {
     String fp = node.getFingerprint();
     if (fp == null || fp.isEmpty()) {
-      Toast.makeText(this, "Нет fingerprint — дождитесь установки соединения",
-          Toast.LENGTH_SHORT).show();
+      Toast.makeText(this, "Нет fingerprint — дождитесь установки соединения", Toast.LENGTH_SHORT)
+          .show();
       return;
     }
     executor.execute(() -> {
@@ -420,8 +405,8 @@ public class WifiDirectActivity extends BaseActivity {
         Conversation conv = convRepo.getOrCreatePrivate(fp,
             node.getName() != null ? node.getName() : "Контакт");
         if (conv == null) {
-          runOnUiThread(() -> Toast.makeText(this, "Не удалось создать диалог",
-              Toast.LENGTH_SHORT).show());
+          runOnUiThread(
+              () -> Toast.makeText(this, "Не удалось создать диалог", Toast.LENGTH_SHORT).show());
           return;
         }
 
@@ -443,8 +428,8 @@ public class WifiDirectActivity extends BaseActivity {
         });
       } catch (Exception e) {
         log.logError("openChatWithNode", e);
-        runOnUiThread(() -> Toast.makeText(this, "Ошибка: " + e.getMessage(),
-            Toast.LENGTH_LONG).show());
+        runOnUiThread(
+            () -> Toast.makeText(this, "Ошибка: " + e.getMessage(), Toast.LENGTH_LONG).show());
       }
     });
   }
@@ -458,7 +443,6 @@ public class WifiDirectActivity extends BaseActivity {
       return;
     try {
       String mac = peer.deviceAddress;
-      String name = peer.deviceName != null ? peer.deviceName : "Wi-Fi Direct пир";
       String deviceId = peer.deviceId != null ? peer.deviceId : "";
       String fingerprint = peer.fingerprint != null ? peer.fingerprint : "";
       String ipv6 = peer.ipv6 != null ? peer.ipv6 : "";
@@ -467,6 +451,15 @@ public class WifiDirectActivity extends BaseActivity {
       String id = existing != null ? existing.getId()
           : "wifidirect_" + Long.toHexString(System.currentTimeMillis());
 
+      // ★ Сохраняем пользовательское имя, если контакт переименовали,
+      // иначе peer.deviceName затирает его при каждом переподключении.
+      String name;
+      if (existing != null && existing.getName() != null && !existing.getName().isEmpty()) {
+        name = existing.getName();
+      } else {
+        name = peer.deviceName != null ? peer.deviceName : "Wi-Fi Direct пир";
+      }
+
       TrustedNode node = new TrustedNode(id, name, mac, 0, deviceId, fingerprint);
       node.setMode(TrustedNode.Mode.WIFI_DIRECT);
       node.setGatewayIp(null);
@@ -474,8 +467,15 @@ public class WifiDirectActivity extends BaseActivity {
       if (!ipv6.isEmpty())
         node.setIpv6Address(ipv6);
 
+      // ★ Сохраняем выданный доступ к файлам, иначе новый TrustedNode
+      // сбрасывает fileAccessGranted в false при каждом переподключении.
+      if (existing != null) {
+        node.setFileAccessGranted(existing.isFileAccessGranted());
+      }
+
       boolean saved = nodeManager.saveNode(node);
-      log.log("saveWifiDirectNode: " + (saved ? "OK" : "FAIL") + ", key=" + node.getKey());
+      log.log("saveWifiDirectNode: " + (saved ? "OK" : "FAIL") + ", key=" + node.getKey()
+          + ", name=" + name + ", access=" + node.isFileAccessGranted());
     } catch (Exception e) {
       log.logError("saveWifiDirectNode", e);
     }

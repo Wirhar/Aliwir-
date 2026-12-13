@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Шаблонные (оставлены) -->
     <color name="primary">#FF6200EE</color>
     <color name="on_primary">#FFFFFFFF</color>
     <color name="ic_launcher_background">#3DDC84</color>
@@ -17,7 +18,24 @@
     <color name="colorPrimaryDark">#6200EE</color>
     <color name="redColor">#FF0000</color>
     <color name="yellowColor">#FFFF00</color>
-    <color name="background_toolbar">#212121</color> <!-- Очень темно-серый -->
+    <color name="background_toolbar">#212121</color>
 
-    <color name="colorPrimarycolorPrimaryDark"></color>
+    <!-- ★ Семантические цвета: СВЕТЛАЯ тема (тёмные — в values-night) -->
+    <color name="app_background">#F0F4F8</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_alt">#EDF2F7</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="text_primary">#1A202C</color>
+    <color name="text_secondary">#718096</color>
+    <color name="text_hint">#A0AEC0</color>
+    <color name="accent">#4C51BF</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="divider">#E2E8F0</color>
+    <color name="danger">#E53E3E</color>
+    <color name="success">#38A169</color>
+    <color name="warning">#DD6B20</color>
+    <color name="editor_bg">#FFFFFF</color>
+    <color name="editor_text">#1A202C</color>
+    <color name="editor_gutter_bg">#EDF2F7</color>
+    <color name="editor_gutter_text">#4A5568</color>
 </resources>

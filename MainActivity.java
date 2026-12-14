@@ -13,11 +13,21 @@ import java.util.List;
 import android.content.Intent;
 import android.widget.ImageButton;
 
+import android.content.Intent;
+import com.example.aliwir.PagesAdapter.OnCardActionHandler;
+import java.io.File;
+import java.util.ArrayList;
+
 /**
  * Главная страница: перелистывание страниц с карточками (принцип Barsic). - Без заголовка приложения и без «Главное меню». - Сверху — панель управления (control_panel) под будущие кнопки. - На каждой странице 4 карточки для запуска активностей. - Стартовая страница — в центре, свайп в обе стороны.
  */
 // было: public class MainActivity extends Activity {
-public class MainActivity extends BaseActivity {
+public class MainActivity extends BaseActivity implements OnCardActionHandler {
+
+  // requestCode для pick-режима ФМ при запуске просмотрщиков с карточек
+  private static final int REQ_PICK_FOR_TEXT = PagesAdapter.REQ_PICK_FOR_TEXT;
+  private static final int REQ_PICK_FOR_IMAGE = PagesAdapter.REQ_PICK_FOR_IMAGE;
+  private static final int REQ_PICK_FOR_VIDEO = PagesAdapter.REQ_PICK_FOR_VIDEO;
 
   private ViewPager2 pager;
   private LinearLayout dots;
@@ -45,7 +55,8 @@ public class MainActivity extends BaseActivity {
     ImageButton btnSettings = findViewById(R.id.btn_settings);
     btnSettings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
 
-    pager.setAdapter(new PagesAdapter(this, pages));
+    // было: pager.setAdapter(new PagesAdapter(this, pages));
+    pager.setAdapter(new PagesAdapter(this, pages, this));
     pager.setOffscreenPageLimit(1);
     pager.setCurrentItem(startPage, false);
 
@@ -81,5 +92,57 @@ public class MainActivity extends BaseActivity {
       return;
     }
     super.onBackPressed();
+  }
+
+  /** OnCardActionHandler: запуск pick-режима ФМ для конкретного просмотрщика. */
+  @Override
+  public void onPickFor(int requestCode) {
+    try {
+      Intent i = new Intent(this, FileManagerActivity.class);
+      i.putExtra(FileManagerActivity.EXTRA_PICK_MODE, true);
+      startActivityForResult(i, requestCode);
+    } catch (Exception e) {
+      log.log("onPickFor failed: " + e.getMessage());
+      android.widget.Toast.makeText(this, "Не удалось открыть файловый менеджер: " + e.getMessage(),
+          android.widget.Toast.LENGTH_SHORT).show();
+    }
+  }
+
+  /** Результат pick-режима: запуск соответствующего просмотрщика. */
+  @Override
+  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    super.onActivityResult(requestCode, resultCode, data);
+    if (resultCode != RESULT_OK || data == null)
+      return;
+
+    String path = data.getStringExtra(FileManagerActivity.EXTRA_PICKED_PATH);
+    if (path == null || path.isEmpty()) {
+      log.log("onActivityResult: EXTRA_PICKED_PATH пуст для rc=" + requestCode);
+      return;
+    }
+    File f = new File(path);
+    if (!f.exists() || !f.isFile()) {
+      android.widget.Toast
+          .makeText(this, "Файл недоступен: " + f.getName(), android.widget.Toast.LENGTH_SHORT)
+          .show();
+      return;
+    }
+
+    try {
+      if (requestCode == REQ_PICK_FOR_TEXT) {
+        MAS_TextEditor.view(this, f);
+      } else if (requestCode == REQ_PICK_FOR_IMAGE) {
+        ArrayList<String> list = new ArrayList<>();
+        list.add(f.getAbsolutePath());
+        ImagePreviewActivity.start(this, list, 0);
+      } else if (requestCode == REQ_PICK_FOR_VIDEO) {
+        MAS_VideoPlayerActivity.start(this, f.getAbsolutePath());
+      }
+    } catch (Exception e) {
+      log.log("onActivityResult: launch failed: " + e.getMessage());
+      android.widget.Toast
+          .makeText(this, "Не удалось открыть: " + e.getMessage(), android.widget.Toast.LENGTH_LONG)
+          .show();
+    }
   }
 }

@@ -1,32 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/te_action_open"
+        android:title="📂 Открыть"
+        android:icon="@drawable/ic_folder"
+        android:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/te_action_docs"
+        android:title="📚 Все документы"
+        android:showAsAction="never" />
+
     <item
         android:id="@+id/te_action_save"
         android:title="💾 Сохранить"
         android:icon="@drawable/ic_check"
         android:showAsAction="ifRoom" />
+
     <item
         android:id="@+id/te_action_search"
         android:title="🔍 Поиск"
         android:icon="@drawable/ic_search"
         android:showAsAction="ifRoom" />
+
     <item
         android:id="@+id/te_action_info"
         android:title="ℹ Информация"
         android:showAsAction="never" />
+
     <item
         android:id="@+id/te_action_save_as"
         android:title="💾 Сохранить как..."
         android:showAsAction="never" />
+
     <item
         android:id="@+id/te_action_rename"
         android:title="✏ Переименовать"
         android:showAsAction="never" />
+
     <item
         android:id="@+id/te_action_line_numbers"
         android:title="🔢 Нумерация строк"
         android:checkable="true"
         android:showAsAction="never" />
+
     <item
         android:id="@+id/te_action_font_size"
         android:title="🔠 Размер шрифта"

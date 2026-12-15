@@ -114,6 +114,12 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/TextEditorTheme" />
 
+        <activity
+            android:name=".TextDocsListActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Mealse.NoActionBar" />
+
         <!-- HTTP-сигналы/доставка (константы ACTION_SIGNAL использует MealseApp) -->
         <service
             android:name=".ServerService"

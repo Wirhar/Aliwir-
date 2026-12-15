@@ -106,8 +106,13 @@ public class FileManagerActivity extends BaseActivity {
 
   public static final String EXTRA_PICK_MODE_FOLDER = "pick_mode_folder";
   public static final String EXTRA_PICKED_IS_FOLDER = "picked_is_folder";
+  /**
+   * ★ Фильтр pick-режима: массив расширений (без точки), напр. {"txt","md"}. Показываются только папки + файлы с этими расширениями.
+   */
+  public static final String EXTRA_PICK_EXTENSIONS = "pick_extensions";
 
   private boolean pickModeFolder = false;
+  private String[] pickExtensions = null;
 
   private volatile boolean destroyed = false;
   private boolean pickMode = false;
@@ -192,6 +197,8 @@ public class FileManagerActivity extends BaseActivity {
     pickMode = getIntent().getBooleanExtra(EXTRA_PICK_MODE, false);
     pickModeFolder = getIntent().getBooleanExtra(EXTRA_PICK_MODE_FOLDER, false);
     log.log("pickMode=" + pickMode + ", pickModeFolder=" + pickModeFolder);
+
+    pickExtensions = getIntent().getStringArrayExtra(EXTRA_PICK_EXTENSIONS);
 
     setContentView(R.layout.activity_file_manager);
 
@@ -491,7 +498,8 @@ public class FileManagerActivity extends BaseActivity {
       if (pickModeFolder) {
         getSupportActionBar().setTitle("Выберите папку");
       } else if (pickMode) {
-        getSupportActionBar().setTitle("Выберите файл");
+        getSupportActionBar()
+            .setTitle(pickExtensions != null ? "Выберите текстовый файл" : "Выберите файл");
       }
     }
     setHomeClickListener(this::finish);
@@ -913,6 +921,10 @@ public class FileManagerActivity extends BaseActivity {
           return;
         }
         if (!requestShowHidden && f.isHidden())
+          continue;
+        // ★ pick-фильтр: только папки + подходящие расширения
+        if (pickMode && pickExtensions != null && !f.isDirectory()
+            && !matchesPickExtensions(f.getName()))
           continue;
         entries.add(new LocalFileEntry(f));
       }
@@ -3034,6 +3046,22 @@ public class FileManagerActivity extends BaseActivity {
     if (!isUiAlive())
       return;
     Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+  }
+
+  private boolean matchesPickExtensions(String name) {
+    if (pickExtensions == null || pickExtensions.length == 0)
+      return true;
+    String lower = name.toLowerCase();
+    for (String ext : pickExtensions) {
+      if (ext == null || ext.isEmpty())
+        continue;
+      String e = ext.toLowerCase();
+      if (e.startsWith("."))
+        e = e.substring(1);
+      if (lower.endsWith("." + e))
+        return true;
+    }
+    return false;
   }
 
   private String humanizeError(FileTransportException e) {

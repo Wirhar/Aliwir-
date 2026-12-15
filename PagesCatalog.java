@@ -6,34 +6,26 @@ import java.util.List;
 /**
  * Единственное место, где описываются страницы и карточки.
  *
- * CardAction:
- *   OPEN_ACTIVITY     — обычный запуск target-активности (карточки меню);
- *   PICK_AND_OPEN_*   — сначала pick-режим ФМ (выбор файла), затем открытие
- *                       выбранным просмотрщиком (MAS_TextEditor / ImagePreview /
- *                       MAS_VideoPlayerActivity). target в этом случае игнорируется.
+ * CardAction: OPEN_ACTIVITY — обычный запуск target-активности (карточки меню); PICK_AND_OPEN_* — сначала pick-режим ФМ (выбор файла), затем открытие выбранным просмотрщиком (MAS_TextEditor / ImagePreview / MAS_VideoPlayerActivity). target в этом случае игнорируется.
  */
 public final class PagesCatalog {
 
   public enum CardAction {
-    OPEN_ACTIVITY,
-    PICK_AND_OPEN_TEXT,
-    PICK_AND_OPEN_IMAGE,
-    PICK_AND_OPEN_VIDEO
+    OPEN_ACTIVITY, PICK_AND_OPEN_TEXT, PICK_AND_OPEN_IMAGE, PICK_AND_OPEN_VIDEO
   }
 
   public static final class Card {
     public final String title;
     public final String subtitle;
     public final String icon;
-    public final Class<?> target;     // только для OPEN_ACTIVITY
+    public final Class<?> target; // только для OPEN_ACTIVITY
     public final CardAction action;
 
     public Card(String title, String subtitle, String icon, Class<?> target) {
       this(title, subtitle, icon, target, CardAction.OPEN_ACTIVITY);
     }
 
-    public Card(String title, String subtitle, String icon,
-                Class<?> target, CardAction action) {
+    public Card(String title, String subtitle, String icon, Class<?> target, CardAction action) {
       this.title = title;
       this.subtitle = subtitle;
       this.icon = icon;
@@ -67,38 +59,21 @@ public final class PagesCatalog {
     }
 
     // Страница 2 (центральная, стартовая) — меню
-    pages.get(2).cards[0] = new Card(
-        "Файловый менеджер",
-        "Просмотр и управление файлами",
-        "📂",
+    pages.get(2).cards[0] = new Card("Файловый менеджер", "Просмотр и управление файлами", "📂",
         FileManagerActivity.class);
 
-    pages.get(2).cards[1] = new Card(
-        "Wi-Fi Direct",
-        "Сопряжение и передача файлов",
-        "📡",
+    pages.get(2).cards[1] = new Card("Wi-Fi Direct", "Сопряжение и передача файлов", "📡",
         WifiDirectActivity.class);
 
     // ★ Страница 3 (свайп справа налево от центральной) — внутренние просмотрщики
-    pages.get(3).cards[0] = new Card(
-        "Текстовый редактор",
-        "Открыть .txt/.md/.log/.json",
-        "📝",
-        null,
-        CardAction.PICK_AND_OPEN_TEXT);
+    // ★ Было PICK_AND_OPEN_TEXT (сначала ФМ). Теперь — чистый лист:
+    pages.get(3).cards[0] = new Card("Текстовый редактор", "Новый документ", "📝",
+        MAS_TextEditor.class);
 
-    pages.get(3).cards[1] = new Card(
-        "Просмотр фото",
-        "Открыть изображение",
-        "🖼",
-        null,
+    pages.get(3).cards[1] = new Card("Просмотр фото", "Открыть изображение", "🖼", null,
         CardAction.PICK_AND_OPEN_IMAGE);
 
-    pages.get(3).cards[2] = new Card(
-        "Видеоплеер",
-        "Открыть видео",
-        "🎬",
-        null,
+    pages.get(3).cards[2] = new Card("Видеоплеер", "Открыть видео", "🎬", null,
         CardAction.PICK_AND_OPEN_VIDEO);
 
     return pages;

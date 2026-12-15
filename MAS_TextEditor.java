@@ -29,6 +29,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
+import android.graphics.Paint;
 
 /**
  * Текстовый редактор. - Без EXTRA_PATH → чистый лист (новый документ), редактируемый. - Меню: Открыть (через ФМ с фильтром текстовых файлов), Сохранить, Сохранить как, Переименовать, Поиск, Информация, нумерация, размер. - При выходе с несохранёнными изменениями — предложение сохранить.
@@ -53,6 +54,16 @@ public class MAS_TextEditor extends BaseActivity {
 
   /** ★ Форматы, которые редактор открывает (передаются в ФМ как фильтр). */
   private static final String[] TEXT_EXTENSIONS = TextDocuments.EXTENSIONS;
+
+  private static final String KEY_LINE_SPACING = "line_spacing";
+  private static final String KEY_UNDERLINE = "underline_color";
+  private static final int NO_UNDERLINE = 0;
+
+  private static final int[] FONT_PRESETS = { 10, 12, 14, 16, 18, 20, 24, 28 };
+  private static final float[] SPACING_PRESETS = { 1f, 1.15f, 1.5f, 1.8f, 2f };
+
+  private float lineSpacing = 1f;
+  private int underlineColor = NO_UNDERLINE;
 
   private Toolbar toolbar;
   private TextView lineNumbers;
@@ -125,7 +136,6 @@ public class MAS_TextEditor extends BaseActivity {
     readOnly = getIntent().getBooleanExtra(EXTRA_READ_ONLY, false);
     boolean focusInput = getIntent().getBooleanExtra(EXTRA_FOCUS_INPUT, false);
 
-    // ★ Пустой путь → новый документ (чистый лист), редактируемый.
     boolean newDoc = (path == null || path.isEmpty());
     if (newDoc) {
       readOnly = false;
@@ -151,12 +161,16 @@ public class MAS_TextEditor extends BaseActivity {
     prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
     currentFontSize = prefs.getInt(KEY_FONT_SIZE, 14);
     showLineNumbers = prefs.getBoolean(KEY_LINE_NUMBERS, true);
+    lineSpacing = prefs.getFloat(KEY_LINE_SPACING, 1f); // ★
+    underlineColor = prefs.getInt(KEY_UNDERLINE, NO_UNDERLINE); // ★
 
     content.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentFontSize);
     lineNumbers.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentFontSize);
     applyLineNumbersVisibility();
 
     content.setHorizontallyScrolling(false);
+    applyLineSpacing(); // ★
+    applyUnderline(); // ★
 
     if (newDoc) {
       originalContent = "";
@@ -298,17 +312,6 @@ public class MAS_TextEditor extends BaseActivity {
     if (ln != null)
       ln.setChecked(showLineNumbers);
 
-    MenuItem fs = menu.findItem(R.id.te_action_font_size);
-    if (fs != null && fs.hasSubMenu()) {
-      Menu sub = fs.getSubMenu();
-      int curId = idForFontSize(currentFontSize);
-      for (int i = 0; i < sub.size(); i++) {
-        MenuItem mi = sub.getItem(i);
-        if (mi.getItemId() == R.id.te_font_custom)
-          continue;
-        mi.setChecked(curId != 0 && mi.getItemId() == curId);
-      }
-    }
     return super.onPrepareOptionsMenu(menu);
   }
 
@@ -351,13 +354,16 @@ public class MAS_TextEditor extends BaseActivity {
       toggleLineNumbers();
       return true;
     }
-    if (id == R.id.te_font_custom) {
-      askCustomFontSize();
+    if (id == R.id.te_action_font_size) {
+      askFontSize();
       return true;
     }
-    int sp = fontSizeForId(id);
-    if (sp > 0) {
-      applyChosenSize(sp);
+    if (id == R.id.te_action_line_spacing) {
+      askLineSpacing();
+      return true;
+    }
+    if (id == R.id.te_action_underline) {
+      askUnderline();
       return true;
     }
     return super.onOptionsItemSelected(item);
@@ -553,46 +559,80 @@ public class MAS_TextEditor extends BaseActivity {
         }).setNegativeButton("Отмена", null).show();
   }
 
-  private static int fontSizeForId(int id) {
-    if (id == R.id.te_font_10)
-      return 10;
-    if (id == R.id.te_font_12)
-      return 12;
-    if (id == R.id.te_font_14)
-      return 14;
-    if (id == R.id.te_font_16)
-      return 16;
-    if (id == R.id.te_font_18)
-      return 18;
-    if (id == R.id.te_font_20)
-      return 20;
-    if (id == R.id.te_font_24)
-      return 24;
-    if (id == R.id.te_font_28)
-      return 28;
-    return -1;
+  // ================= Размер шрифта (диалог одиночного выбора) =================
+
+  private void askFontSize() {
+    String[] labels = new String[FONT_PRESETS.length + 1];
+    int checked = FONT_PRESETS.length; // «Другой» если размер нестандартный
+    for (int i = 0; i < FONT_PRESETS.length; i++) {
+      labels[i] = FONT_PRESETS[i] + " sp";
+      if (FONT_PRESETS[i] == currentFontSize)
+        checked = i;
+    }
+    labels[FONT_PRESETS.length] = "Другой размер…";
+    new AlertDialog.Builder(this).setTitle("Размер шрифта")
+        .setSingleChoiceItems(labels, checked, (d, which) -> {
+          d.dismiss();
+          if (which == FONT_PRESETS.length)
+            askCustomFontSize();
+          else
+            applyChosenSize(FONT_PRESETS[which]);
+        }).setNegativeButton("Отмена", null).show();
   }
 
-  private static int idForFontSize(int sp) {
-    switch (sp) {
-      case 10:
-        return R.id.te_font_10;
-      case 12:
-        return R.id.te_font_12;
-      case 14:
-        return R.id.te_font_14;
-      case 16:
-        return R.id.te_font_16;
-      case 18:
-        return R.id.te_font_18;
-      case 20:
-        return R.id.te_font_20;
-      case 24:
-        return R.id.te_font_24;
-      case 28:
-        return R.id.te_font_28;
-      default:
-        return 0;
+  // ================= Межстрочный интервал =================
+
+  private void askLineSpacing() {
+    String[] labels = { "1.0", "1.15", "1.5", "1.8", "2.0" };
+    int checked = 0;
+    for (int i = 0; i < SPACING_PRESETS.length; i++) {
+      if (Math.abs(SPACING_PRESETS[i] - lineSpacing) < 0.001f) {
+        checked = i;
+        break;
+      }
+    }
+    new AlertDialog.Builder(this).setTitle("Межстрочный интервал")
+        .setSingleChoiceItems(labels, checked, (d, which) -> {
+          d.dismiss();
+          lineSpacing = SPACING_PRESETS[which];
+          prefs.edit().putFloat(KEY_LINE_SPACING, lineSpacing).apply();
+          applyLineSpacing();
+        }).setNegativeButton("Отмена", null).show();
+  }
+
+  private void applyLineSpacing() {
+    content.setLineSpacing(0f, lineSpacing);
+  }
+
+  // ================= Подчёркивание (сплошное) + цвет =================
+
+  private void askUnderline() {
+    String[] labels = { "Нет подчёркивания", "Чёрный", "Белый", "Красный" };
+    int[] colors = { NO_UNDERLINE, 0xFF000000, 0xFFFFFFFF, 0xFFFF0000 };
+    int checked = 0;
+    for (int i = 0; i < colors.length; i++) {
+      if (colors[i] == underlineColor) {
+        checked = i;
+        break;
+      }
+    }
+    new AlertDialog.Builder(this).setTitle("Подчёркивание")
+        .setSingleChoiceItems(labels, checked, (d, which) -> {
+          d.dismiss();
+          underlineColor = colors[which];
+          prefs.edit().putInt(KEY_UNDERLINE, underlineColor).apply();
+          applyUnderline();
+        }).setNegativeButton("Отмена", null).show();
+  }
+
+  private void applyUnderline() {
+    int flags = content.getPaintFlags();
+    if (underlineColor == NO_UNDERLINE) {
+      content.setPaintFlags(flags & ~Paint.UNDERLINE_TEXT_FLAG);
+      content.setTextColor(getColor(R.color.editor_text)); // цвет темы
+    } else {
+      content.setPaintFlags(flags | Paint.UNDERLINE_TEXT_FLAG);
+      content.setTextColor(underlineColor);
     }
   }
 

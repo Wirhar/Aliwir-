@@ -49,7 +49,7 @@ public final class PagesCatalog {
 
   public static List<Page> build() {
     List<Page> pages = new ArrayList<>();
-    for (int p = 0; p < 5; p++) {
+    for (int p = 0; p < 6; p++) {
       Card[] cards = new Card[4];
       for (int c = 0; c < 4; c++) {
         cards[c] = new Card("Стр. " + (p + 1) + " · Карточка " + (c + 1),
@@ -58,23 +58,23 @@ public final class PagesCatalog {
       pages.add(new Page("Страница " + (p + 1), cards));
     }
 
-    // Страница 2 (центральная, стартовая) — меню
+    // Страница 2 (стартовая) — меню
     pages.get(2).cards[0] = new Card("Файловый менеджер", "Просмотр и управление файлами", "📂",
         FileManagerActivity.class);
-
     pages.get(2).cards[1] = new Card("Wi-Fi Direct", "Сопряжение и передача файлов", "📡",
         WifiDirectActivity.class);
 
-    // Страница 3 (свайп справа налево №1) — текстовый редактор
+    // Страница 3 — текстовый редактор
     pages.get(3).cards[0] = new Card("Текстовый редактор", "Новый документ", "📝",
         MAS_TextEditor.class);
 
-    // ★ Страница 4 (свайп справа налево №2) — просмотрщики медиа
+    // Страница 4 — изображения
     pages.get(4).cards[0] = new Card("Просмотр фото", "Пустой экран · меню «Открыть»", "🖼",
         ImagePreviewActivity.class);
 
-    pages.get(4).cards[1] = new Card("Видеоплеер", "Открыть видео", "🎬", null,
-        CardAction.PICK_AND_OPEN_VIDEO);
+    // ★ Страница 5 — видео
+    pages.get(5).cards[0] = new Card("Видеоплеер", "Пустой экран · «Открыть» / «Все видео»", "🎬",
+        MAS_VideoPlayerActivity.class);
 
     return pages;
   }

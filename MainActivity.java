@@ -45,7 +45,7 @@ public class MainActivity extends BaseActivity implements OnCardActionHandler {
     log.log("onCreate");
 
     pages = PagesCatalog.build();
-    startPage = pages.size() / 2; // центр: свайп и влево, и вправо
+    startPage = 2; // стартовая — страница с файловым менеджером (фиксировано)
 
     pager = findViewById(R.id.pager);
     dots = findViewById(R.id.page_indicator);

@@ -172,7 +172,7 @@ public class MAS_VideoPlayerActivity extends BaseActivity {
     initViews();
     setupListeners();
 
-    pendingPath = playlist.get(currentIndex);
+    pendingPath = playlist.isEmpty() ? null : playlist.get(currentIndex);
     surface.getHolder().addCallback(new SurfaceHolder.Callback() {
       @Override
       public void surfaceCreated(SurfaceHolder holder) {
@@ -206,7 +206,7 @@ public class MAS_VideoPlayerActivity extends BaseActivity {
         surfaceReady = false;
         releasePlayer();
         // ★ После поворота перезапустим тот же файл с сохранённой позицией
-        if (!isFinishing() && !isDestroyed()) {
+        if (!isFinishing() && !isDestroyed() && !playlist.isEmpty()) {
           pendingPath = playlist.get(currentIndex);
         }
       }

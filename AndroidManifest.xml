@@ -100,6 +100,12 @@
             android:theme="@style/Theme.Mealse.Fullscreen" />
 
         <activity
+            android:name=".ImageDocsListActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Mealse.NoActionBar" />
+
+        <activity
             android:name=".MAS_VideoPlayerActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"

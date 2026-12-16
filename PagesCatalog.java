@@ -65,17 +65,18 @@ public final class PagesCatalog {
     pages.get(2).cards[1] = new Card("Wi-Fi Direct", "Сопряжение и передача файлов", "📡",
         WifiDirectActivity.class);
 
-    // ★ Страница 3 (свайп справа налево от центральной) — внутренние просмотрщики
-    // ★ Было PICK_AND_OPEN_TEXT (сначала ФМ). Теперь — чистый лист:
+    // Страница 3 (свайп справа налево №1) — текстовый редактор
     pages.get(3).cards[0] = new Card("Текстовый редактор", "Новый документ", "📝",
         MAS_TextEditor.class);
 
-    pages.get(3).cards[1] = new Card("Просмотр фото", "Открыть изображение", "🖼", null,
+    // ★ Страница 4 (свайп справа налево №2) — просмотрщики медиа
+    pages.get(4).cards[0] = new Card("Просмотр фото", "Открыть изображение", "🖼", null,
         CardAction.PICK_AND_OPEN_IMAGE);
 
-    pages.get(3).cards[2] = new Card("Видеоплеер", "Открыть видео", "🎬", null,
+    pages.get(4).cards[1] = new Card("Видеоплеер", "Открыть видео", "🎬", null,
         CardAction.PICK_AND_OPEN_VIDEO);
 
     return pages;
   }
+
 }

@@ -70,8 +70,8 @@ public final class PagesCatalog {
         MAS_TextEditor.class);
 
     // ★ Страница 4 (свайп справа налево №2) — просмотрщики медиа
-    pages.get(4).cards[0] = new Card("Просмотр фото", "Открыть изображение", "🖼", null,
-        CardAction.PICK_AND_OPEN_IMAGE);
+    pages.get(4).cards[0] = new Card("Просмотр фото", "Пустой экран · меню «Открыть»", "🖼",
+        ImagePreviewActivity.class);
 
     pages.get(4).cards[1] = new Card("Видеоплеер", "Открыть видео", "🎬", null,
         CardAction.PICK_AND_OPEN_VIDEO);

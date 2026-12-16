@@ -196,7 +196,6 @@ public class MAS_VideoPlayerActivity extends BaseActivity {
 
       @Override
       public void surfaceDestroyed(SurfaceHolder holder) {
-        // ★ Surface разрушается при повороте экрана — сохраняем позицию
         if (isPrepared && player != null) {
           try {
             pendingSeekMs = player.getCurrentPosition();
@@ -205,7 +204,7 @@ public class MAS_VideoPlayerActivity extends BaseActivity {
         }
         surfaceReady = false;
         releasePlayer();
-        // ★ После поворота перезапустим тот же файл с сохранённой позицией
+        // ★ не трогаем пустой плейлист и не восстанавливаем путь при выходе
         if (!isFinishing() && !isDestroyed() && !playlist.isEmpty()) {
           pendingPath = playlist.get(currentIndex);
         }
@@ -239,7 +238,11 @@ public class MAS_VideoPlayerActivity extends BaseActivity {
   private void setupListeners() {
     btnOpen.setOnClickListener(v -> launchVideoPicker());
     btnDocs.setOnClickListener(v -> launchDirPicker());
-    btnBack.setOnClickListener(v -> finish());
+    btnBack.setOnClickListener(v -> {
+      ui.removeCallbacksAndMessages(null);
+      releasePlayer();
+      finish();
+    });
     btnPlayPause.setOnClickListener(v -> togglePlayPause());
     btnCenterPlay.setOnClickListener(v -> togglePlayPause());
     btnFullscreen.setOnClickListener(v -> toggleFullscreen());
@@ -352,7 +355,7 @@ public class MAS_VideoPlayerActivity extends BaseActivity {
   // ============================================================
 
   private void showSeekPreview(int positionMs) {
-    if (seekPreview == null || player == null)
+    if (seekPreview == null || player == null || playlist.isEmpty())
       return;
     final String path = playlist.get(currentIndex);
     final int pos = positionMs;

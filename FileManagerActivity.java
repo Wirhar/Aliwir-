@@ -75,6 +75,8 @@ import com.example.aliwir.TrashActivity;
 
 import com.example.aliwir.ZipCompressor;
 
+import android.widget.Button;
+
 /**
  * Файловый менеджер Mealse.
  *
@@ -111,6 +113,9 @@ public class FileManagerActivity extends BaseActivity {
    */
   public static final String EXTRA_PICK_EXTENSIONS = "pick_extensions";
 
+  /** Текст нижней кнопки-подтверждения при выборе папки (напр. «Вставить сюда»). */
+  public static final String EXTRA_PICK_CONFIRM_LABEL = "pick_confirm_label";
+
   private boolean pickModeFolder = false;
   private String[] pickExtensions = null;
 
@@ -128,6 +133,7 @@ public class FileManagerActivity extends BaseActivity {
   private TextView emptyView;
   private ProgressBar loadingView;
   private ImageButton btnUp;
+  private Button fmBtnPickConfirm;
 
   // ===== Источники =====
   private final List<FileManagerSource> sources = new ArrayList<>();
@@ -212,6 +218,15 @@ public class FileManagerActivity extends BaseActivity {
 
     initViews();
     initToolbar();
+
+    // ★ Нижняя кнопка «Вставить/Перенести» в режиме выбора папки
+    fmBtnPickConfirm = findViewById(R.id.fm_btn_pick_confirm);
+    if (pickModeFolder && fmBtnPickConfirm != null) {
+      String label = getIntent().getStringExtra(EXTRA_PICK_CONFIRM_LABEL);
+      fmBtnPickConfirm.setText(label != null ? label : "Выбрать эту папку");
+      fmBtnPickConfirm.setVisibility(View.VISIBLE);
+      fmBtnPickConfirm.setOnClickListener(v -> pickCurrentFolderAndFinish());
+    }
 
     buildSources();
     if (pickMode) {

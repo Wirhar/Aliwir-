@@ -90,6 +90,11 @@
             android:contentDescription="Во всю ширину" />
     </LinearLayout>
 
+    <include
+        layout="@layout/view_docs_selection_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
     <EditText
         android:id="@+id/imgdocs_search"
         android:layout_width="match_parent"

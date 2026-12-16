@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sel_bar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/surface_alt"
+    android:scrollbars="none"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/sel_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_primary"
+            android:layout_marginEnd="8dp" />
+
+        <Button android:id="@+id/sel_all"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Все" android:textSize="12sp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="8dp" />
+
+        <Button android:id="@+id/sel_copy"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Копировать" android:textSize="12sp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="8dp" />
+
+        <Button android:id="@+id/sel_move"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Перенести" android:textSize="12sp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="8dp" />
+
+        <Button android:id="@+id/sel_rename"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Имя" android:textSize="12sp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="8dp" />
+
+        <Button android:id="@+id/sel_delete"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Удалить" android:textSize="12sp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="8dp" />
+
+        <Button android:id="@+id/sel_close"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="✕" android:textSize="12sp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="8dp" />
+    </LinearLayout>
+</HorizontalScrollView>

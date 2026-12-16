@@ -124,4 +124,16 @@
 
     </FrameLayout>
 
+    <!-- ★ Нижняя кнопка-подтверждение для выбора папки (вставить/перенести) -->
+    <Button
+        android:id="@+id/fm_btn_pick_confirm"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="12dp"
+        android:text="Выбрать эту папку"
+        android:textSize="15sp"
+        android:backgroundTint="@color/accent"
+        android:textColor="@color/on_accent"
+        android:visibility="gone" />
+
 </LinearLayout>

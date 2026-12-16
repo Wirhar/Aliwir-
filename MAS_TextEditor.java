@@ -176,6 +176,7 @@ public class MAS_TextEditor extends BaseActivity {
       originalContent = "";
       content.setText("");
       updateLineNumbers();
+      applyUnderline(); // ★
     } else {
       loadFile();
     }
@@ -225,6 +226,7 @@ public class MAS_TextEditor extends BaseActivity {
       originalContent = sb.toString();
       content.setText(originalContent);
       updateLineNumbers();
+      applyUnderline(); // ★ span поверх загруженного текста
       log.log("Загружено " + originalContent.length() + " симв.");
     } catch (IOException e) {
       log.logError("loadFile", e);
@@ -254,6 +256,9 @@ public class MAS_TextEditor extends BaseActivity {
 
       @Override
       public void afterTextChanged(Editable s) {
+        // ★ держим подчёркивание на всём тексте, включая новый ввод
+        if (underlineColor != NO_UNDERLINE)
+          applyUnderline();
       }
     });
   }
@@ -626,13 +631,16 @@ public class MAS_TextEditor extends BaseActivity {
   }
 
   private void applyUnderline() {
-    int flags = content.getPaintFlags();
-    if (underlineColor == NO_UNDERLINE) {
-      content.setPaintFlags(flags & ~Paint.UNDERLINE_TEXT_FLAG);
-      content.setTextColor(getColor(R.color.editor_text)); // цвет темы
-    } else {
-      content.setPaintFlags(flags | Paint.UNDERLINE_TEXT_FLAG);
-      content.setTextColor(underlineColor);
+    Editable ed = content.getText();
+    ColoredUnderlineSpan[] old = ed.getSpans(0, ed.length(), ColoredUnderlineSpan.class);
+    for (ColoredUnderlineSpan s : old)
+      ed.removeSpan(s);
+
+    if (underlineColor != NO_UNDERLINE && ed.length() > 0) {
+      float th = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1.5f,
+          getResources().getDisplayMetrics());
+      ed.setSpan(new ColoredUnderlineSpan(underlineColor, th), 0, ed.length(),
+          Spanned.SPAN_INCLUSIVE_INCLUSIVE);
     }
   }
 

@@ -36,9 +36,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Календарь (перенос из Barsic: CalendarActivity + CalendarFragment без фрагментов).
- * ★ Системная «назад» = шаг назад по истории (месяц + выбранная дата).
- * ★ Выход — только кнопкой ⬅ в тулбаре слева вверху.
+ * Календарь (перенос из Barsic: CalendarActivity + CalendarFragment без фрагментов). ★ Системная «назад» = шаг назад по истории (месяц + выбранная дата). ★ Выход — только кнопкой ⬅ в тулбаре слева вверху.
  */
 public class CalendarActivity extends BaseActivity {
 
@@ -89,7 +87,8 @@ public class CalendarActivity extends BaseActivity {
     eventsRecyclerView.setAdapter(eventsAdapter);
 
     calendarAdapter = new CalendarAdapter(this, currentCalendar, selectedDate,
-        storage.getEventCountsForMonth(currentCalendar.get(Calendar.YEAR), currentCalendar.get(Calendar.MONTH)),
+        storage.getEventCountsForMonth(currentCalendar.get(Calendar.YEAR),
+            currentCalendar.get(Calendar.MONTH)),
         date -> {
           pushHistory();
           selectedDate = date;
@@ -97,8 +96,7 @@ public class CalendarActivity extends BaseActivity {
           updateEventsForDate();
           calendarAdapter.setSelectedDate(date);
           NotificationHelper.updateLockScreenNotification(this);
-        },
-        date -> showEventDialog(date, null));
+        }, date -> showEventDialog(date, null));
     calendarGrid.setAdapter(calendarAdapter);
 
     setupNavigationButtons();
@@ -144,14 +142,16 @@ public class CalendarActivity extends BaseActivity {
     }
     Calendar target = (Calendar) currentCalendar.clone();
     target.set(Calendar.DAY_OF_MONTH, 1);
-    int day = Math.min(sel.get(Calendar.DAY_OF_MONTH), target.getActualMaximum(Calendar.DAY_OF_MONTH));
+    int day = Math.min(sel.get(Calendar.DAY_OF_MONTH),
+        target.getActualMaximum(Calendar.DAY_OF_MONTH));
     target.set(Calendar.DAY_OF_MONTH, day);
     return DiaryDates.startOfDay(target.getTimeInMillis());
   }
 
   private void pushHistory() {
     history.push(new long[] { currentCalendar.getTimeInMillis(), selectedDate });
-    if (history.size() > HISTORY_LIMIT) history.removeLast();
+    if (history.size() > HISTORY_LIMIT)
+      history.removeLast();
     log.log("history push (size=" + history.size() + ")");
   }
 
@@ -162,13 +162,15 @@ public class CalendarActivity extends BaseActivity {
       long[] s = history.pop();
       currentCalendar.setTimeInMillis(s[0]);
       selectedDate = s[1];
-      log.log("back → " + new SimpleDateFormat("MM.yyyy", Locale.getDefault()).format(currentCalendar.getTime())
+      log.log("back → "
+          + new SimpleDateFormat("MM.yyyy", Locale.getDefault()).format(currentCalendar.getTime())
           + ", selected=" + new Date(selectedDate));
       updateCalendar();
       NotificationHelper.updateLockScreenNotification(this);
     } else {
       log.log("back: history empty — stay (exit via toolbar arrow)");
-      Toast.makeText(this, "Шагов назад нет. Выход — кнопкой ⬅ вверху слева", Toast.LENGTH_SHORT).show();
+      Toast.makeText(this, "Шагов назад нет. Выход — кнопкой ⬅ вверху слева", Toast.LENGTH_SHORT)
+          .show();
     }
   }
 
@@ -183,18 +185,19 @@ public class CalendarActivity extends BaseActivity {
   }
 
   private void updateCalendar() {
-    Map<Long, Integer> counts = storage.getEventCountsForMonth(
-        currentCalendar.get(Calendar.YEAR), currentCalendar.get(Calendar.MONTH));
+    Map<Long, Integer> counts = storage.getEventCountsForMonth(currentCalendar.get(Calendar.YEAR),
+        currentCalendar.get(Calendar.MONTH));
     calendarAdapter.setCalendar(currentCalendar);
     calendarAdapter.setCounts(counts);
     calendarAdapter.setSelectedDate(selectedDate);
-    monthYearText.setText(new SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(currentCalendar.getTime()));
+    monthYearText.setText(
+        new SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(currentCalendar.getTime()));
     updateEventsForDate();
   }
 
   private void refreshCounts() {
-    calendarAdapter.setCounts(storage.getEventCountsForMonth(
-        currentCalendar.get(Calendar.YEAR), currentCalendar.get(Calendar.MONTH)));
+    calendarAdapter.setCounts(storage.getEventCountsForMonth(currentCalendar.get(Calendar.YEAR),
+        currentCalendar.get(Calendar.MONTH)));
   }
 
   private void updateEventsForDate() {
@@ -224,11 +227,12 @@ public class CalendarActivity extends BaseActivity {
     clampInput(hourInput, 0, 23);
     clampInput(minuteInput, 0, 59);
     clampInput(soundTimeInput, 1, 60);
-    soundCheck.setOnCheckedChangeListener((b, checked) ->
-        soundOptions.setVisibility(checked ? View.VISIBLE : View.GONE));
+    soundCheck.setOnCheckedChangeListener(
+        (b, checked) -> soundOptions.setVisibility(checked ? View.VISIBLE : View.GONE));
 
     final String[] sounds = { "По умолчанию", "Мелодия 1", "Мелодия 2", "Мелодия 3", "Без звука" };
-    ArrayAdapter<String> soundAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, sounds);
+    ArrayAdapter<String> soundAdapter = new ArrayAdapter<>(this,
+        android.R.layout.simple_spinner_item, sounds);
     soundAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
     soundSpinner.setAdapter(soundAdapter);
 
@@ -241,13 +245,19 @@ public class CalendarActivity extends BaseActivity {
     if (existing != null) {
       titleInput.setText(existing.getTitle());
       String[] tp = existing.getTime().split(":");
-      if (tp.length == 2) { hourInput.setText(tp[0]); minuteInput.setText(tp[1]); }
+      if (tp.length == 2) {
+        hourInput.setText(tp[0]);
+        minuteInput.setText(tp[1]);
+      }
       descriptionInput.setText(existing.getDescription());
       soundCheck.setChecked(existing.isHasSoundReminder());
       visualCheck.setChecked(existing.isHasVisualReminder());
       if (existing.getSoundReminderSound() != null) {
         for (int i = 0; i < sounds.length; i++) {
-          if (sounds[i].equals(existing.getSoundReminderSound())) { soundSpinner.setSelection(i); break; }
+          if (sounds[i].equals(existing.getSoundReminderSound())) {
+            soundSpinner.setSelection(i);
+            break;
+          }
         }
       }
       if (existing.isHasSoundReminder()) {
@@ -265,10 +275,16 @@ public class CalendarActivity extends BaseActivity {
     new AlertDialog.Builder(this).setTitle(title).setView(v)
         .setPositiveButton("Сохранить", (d, w) -> {
           String t = titleInput.getText().toString().trim();
-          if (t.isEmpty()) { toast("Введите заголовок"); return; }
+          if (t.isEmpty()) {
+            toast("Введите заголовок");
+            return;
+          }
           String hs = hourInput.getText().toString().trim();
           String ms = minuteInput.getText().toString().trim();
-          if (hs.isEmpty() || ms.isEmpty()) { toast("Введите время"); return; }
+          if (hs.isEmpty() || ms.isEmpty()) {
+            toast("Введите время");
+            return;
+          }
           int hour = Math.min(23, Integer.parseInt(hs));
           int minute = Math.min(59, Integer.parseInt(ms));
           String time = String.format(Locale.getDefault(), "%02d:%02d", hour, minute);
@@ -278,7 +294,8 @@ public class CalendarActivity extends BaseActivity {
           event.setTime(time);
           event.setTitle(t);
           event.setDescription(descriptionInput.getText().toString().trim());
-          if (existing == null) event.setSource("calendar");
+          if (existing == null)
+            event.setSource("calendar");
 
           if (soundCheck.isChecked()) {
             event.setHasSoundReminder(true);
@@ -286,7 +303,9 @@ public class CalendarActivity extends BaseActivity {
             try {
               mr = Integer.parseInt(soundTimeInput.getText().toString());
               mr = Math.max(1, Math.min(60, mr));
-            } catch (NumberFormatException e) { mr = 15; }
+            } catch (NumberFormatException e) {
+              mr = 15;
+            }
             Calendar ec = Calendar.getInstance();
             ec.setTimeInMillis(date);
             ec.set(Calendar.HOUR_OF_DAY, hour);
@@ -304,7 +323,8 @@ public class CalendarActivity extends BaseActivity {
             log.log((existing == null ? "event added: " : "event updated: ") + event.getTitle());
             toast(existing == null ? "✅ Событие добавлено" : "✅ Событие обновлено");
             CalendarSync.cancelSoundReminder(this, event.getId());
-            if (event.isHasSoundReminder()) CalendarSync.scheduleSoundReminder(this, event);
+            if (event.isHasSoundReminder())
+              CalendarSync.scheduleSoundReminder(this, event);
             refreshCounts();
             updateEventsForDate();
             NotificationHelper.updateLockScreenNotification(this);
@@ -312,18 +332,26 @@ public class CalendarActivity extends BaseActivity {
           } else {
             toast("❌ Ошибка сохранения");
           }
-        })
-        .setNegativeButton("Отмена", null).show();
+        }).setNegativeButton("Отмена", null).show();
   }
 
   private void clampInput(final EditText et, final int min, final int max) {
     et.setFilters(new InputFilter[] { new InputFilter.LengthFilter(2) });
     et.addTextChangedListener(new TextWatcher() {
       private boolean updating = false;
-      @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-      @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
-      @Override public void afterTextChanged(android.text.Editable s) {
-        if (updating || s.length() == 0) return;
+
+      @Override
+      public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+      }
+
+      @Override
+      public void onTextChanged(CharSequence s, int a, int b, int c) {
+      }
+
+      @Override
+      public void afterTextChanged(android.text.Editable s) {
+        if (updating || s.length() == 0)
+          return;
         try {
           int value = Integer.parseInt(s.toString());
           int clamped = Math.max(min, Math.min(max, value));
@@ -333,7 +361,9 @@ public class CalendarActivity extends BaseActivity {
             et.setSelection(s.length());
             updating = false;
           }
-        } catch (NumberFormatException e) { s.clear(); }
+        } catch (NumberFormatException e) {
+          s.clear();
+        }
       }
     });
   }
@@ -342,12 +372,13 @@ public class CalendarActivity extends BaseActivity {
 
   private void onEventClick(int position) {
     List<CalendarEvent> events = eventsAdapter.getEvents();
-    if (position >= events.size()) return;
+    if (position >= events.size())
+      return;
     CalendarEvent e = events.get(position);
     log.log("event clicked: " + e.getTitle());
     String details = "📅 Дата: " + e.getDisplayDate() + "\n⏰ Время: " + e.getDisplayTime()
-        + "\n📝 Заголовок: " + e.getTitle()
-        + "\n📄 Описание: " + (e.getDescription() == null || e.getDescription().isEmpty() ? "—" : e.getDescription())
+        + "\n📝 Заголовок: " + e.getTitle() + "\n📄 Описание: "
+        + (e.getDescription() == null || e.getDescription().isEmpty() ? "—" : e.getDescription())
         + "\n🔊 Звуковое напоминание: " + (e.isHasSoundReminder() ? "Включено" : "Выключено")
         + "\n👁️ Визуальное напоминание: " + (e.isHasVisualReminder() ? "Включено" : "Выключено")
         + "\n📌 Источник: " + ("diary".equals(e.getSource()) ? "Ежедневник" : "Календарь");
@@ -363,7 +394,8 @@ public class CalendarActivity extends BaseActivity {
 
   private void onEventDelete(int position) {
     List<CalendarEvent> events = eventsAdapter.getEvents();
-    if (position < events.size()) confirmDelete(events.get(position));
+    if (position < events.size())
+      confirmDelete(events.get(position));
   }
 
   private void confirmDelete(CalendarEvent e) {
@@ -379,15 +411,15 @@ public class CalendarActivity extends BaseActivity {
             NotificationHelper.updateLockScreenNotification(this);
             CalendarSync.sendUpdateBroadcast(this);
           }
-        })
-        .setNegativeButton("Отмена", null).show();
+        }).setNegativeButton("Отмена", null).show();
   }
 
   // ==================== ОБНОВЛЕНИЯ / ЖИЗНЕННЫЙ ЦИКЛ ====================
 
   private void registerUpdateReceiver() {
     updateReceiver = new BroadcastReceiver() {
-      @Override public void onReceive(Context context, Intent intent) {
+      @Override
+      public void onReceive(Context context, Intent intent) {
         if (intent != null && CalendarSync.ACTION_UPDATE.equals(intent.getAction())) {
           log.log("UPDATE broadcast received → refresh");
           refreshCounts();
@@ -410,10 +442,24 @@ public class CalendarActivity extends BaseActivity {
   }
 
   private void requestNotificationPermission() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
+      return;
+    String perm = Manifest.permission.POST_NOTIFICATIONS;
+    if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED)
+      return;
+    PermissionHelper.Action a = PermissionHelper.plan(this, perm);
+    if (a == PermissionHelper.Action.REQUEST) {
       log.log("requesting POST_NOTIFICATIONS");
-      requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_POST_NOTIFICATIONS);
+      PermissionHelper.markAsked(this, perm);
+      requestPermissions(new String[] { perm }, REQ_POST_NOTIFICATIONS);
+    } else {
+      // Системный диалог больше не появится — ведём прямо в настройки
+      Toast.makeText(this, "Уведомления запрещены навсегда — включите на открывшейся странице",
+          Toast.LENGTH_LONG).show();
+      if (a == PermissionHelper.Action.OPEN_NOTIFICATION_SETTINGS)
+        PermissionHelper.openNotificationSettings(this);
+      else
+        PermissionHelper.openAppSettings(this);
     }
   }
 
@@ -430,11 +476,16 @@ public class CalendarActivity extends BaseActivity {
   protected void onDestroy() {
     super.onDestroy();
     try {
-      if (updateReceiver != null) unregisterReceiver(updateReceiver);
-    } catch (Exception ignored) {}
-    if (storage != null) storage.close();
+      if (updateReceiver != null)
+        unregisterReceiver(updateReceiver);
+    } catch (Exception ignored) {
+    }
+    if (storage != null)
+      storage.close();
     log.log("onDestroy");
   }
 
-  private void toast(String msg) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show(); }
+  private void toast(String msg) {
+    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+  }
 }

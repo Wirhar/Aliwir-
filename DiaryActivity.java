@@ -27,9 +27,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Ежедневник (перенос из Barsic).
- * ★ Системная «назад» = шаг назад по истории (вид + дата). Выход — стрелкой тулбара слева вверху.
- * ★ Дата, выбранная стрелками внутри вида, синхронизируется с активностью (OnDateChangedListener).
+ * Ежедневник (перенос из Barsic). ★ Системная «назад» = шаг назад по истории (вид + дата). Выход — стрелкой тулбара слева вверху. ★ Дата, выбранная стрелками внутри вида, синхронизируется с активностью (OnDateChangedListener).
  */
 public class DiaryActivity extends BaseActivity {
 
@@ -39,12 +37,18 @@ public class DiaryActivity extends BaseActivity {
   private static final int REQ_POST_NOTIFICATIONS = 1102;
   private static final int HISTORY_LIMIT = 100;
 
-  private enum ViewMode { YEAR, MONTH, WEEK, DAY }
+  private enum ViewMode {
+    YEAR, MONTH, WEEK, DAY
+  }
 
   private static final class NavState {
     final ViewMode mode;
     final long date;
-    NavState(ViewMode mode, long date) { this.mode = mode; this.date = date; }
+
+    NavState(ViewMode mode, long date) {
+      this.mode = mode;
+      this.date = date;
+    }
   }
 
   private MealseLogger log;
@@ -95,24 +99,31 @@ public class DiaryActivity extends BaseActivity {
     btnMonth = findViewById(R.id.navBtnMonth);
     btnWeek = findViewById(R.id.navBtnWeek);
     btnDay = findViewById(R.id.navBtnDay);
-    if (btnMenu != null) btnMenu.setOnClickListener(v -> showBackupMenu());
-    if (btnYear != null) btnYear.setOnClickListener(v -> navigateTo(ViewMode.YEAR));
-    if (btnMonth != null) btnMonth.setOnClickListener(v -> navigateTo(ViewMode.MONTH));
-    if (btnWeek != null) btnWeek.setOnClickListener(v -> navigateTo(ViewMode.WEEK));
-    if (btnDay != null) btnDay.setOnClickListener(v -> navigateTo(ViewMode.DAY));
+    if (btnMenu != null)
+      btnMenu.setOnClickListener(v -> showBackupMenu());
+    if (btnYear != null)
+      btnYear.setOnClickListener(v -> navigateTo(ViewMode.YEAR));
+    if (btnMonth != null)
+      btnMonth.setOnClickListener(v -> navigateTo(ViewMode.MONTH));
+    if (btnWeek != null)
+      btnWeek.setOnClickListener(v -> navigateTo(ViewMode.WEEK));
+    if (btnDay != null)
+      btnDay.setOnClickListener(v -> navigateTo(ViewMode.DAY));
   }
 
   // ==================== НАВИГАЦИЯ + ИСТОРИЯ ====================
 
   private void pushHistory() {
     history.push(new NavState(currentMode, currentCalendar.getTimeInMillis()));
-    if (history.size() > HISTORY_LIMIT) history.removeLast();
+    if (history.size() > HISTORY_LIMIT)
+      history.removeLast();
     log.log("history push: " + currentMode + " @ " + fmt(currentCalendar.getTimeInMillis())
         + " (size=" + history.size() + ")");
   }
 
   private void navigateTo(ViewMode mode) {
-    if (currentMode == mode) return;
+    if (currentMode == mode)
+      return;
     pushHistory();
     currentMode = mode;
     applyView(mode);
@@ -122,23 +133,37 @@ public class DiaryActivity extends BaseActivity {
 
   /** Создаёт вид БЕЗ записи в историю (используется и при восстановлении назад). */
   private void applyView(ViewMode mode) {
-    if (contentContainer == null) return;
+    if (contentContainer == null)
+      return;
     contentContainer.removeAllViews();
     switch (mode) {
-      case YEAR: switchToYearView(); break;
-      case MONTH: switchToMonthView(); break;
-      case WEEK: switchToWeekView(); break;
-      case DAY: switchToDayView(); break;
+      case YEAR:
+        switchToYearView();
+        break;
+      case MONTH:
+        switchToMonthView();
+        break;
+      case WEEK:
+        switchToWeekView();
+        break;
+      case DAY:
+        switchToDayView();
+        break;
     }
   }
 
   private View buttonFor(ViewMode mode) {
     switch (mode) {
-      case YEAR: return btnYear;
-      case MONTH: return btnMonth;
-      case WEEK: return btnWeek;
-      case DAY: return btnDay;
-      default: return null;
+      case YEAR:
+        return btnYear;
+      case MONTH:
+        return btnMonth;
+      case WEEK:
+        return btnWeek;
+      case DAY:
+        return btnDay;
+      default:
+        return null;
     }
   }
 
@@ -154,7 +179,8 @@ public class DiaryActivity extends BaseActivity {
       highlightNavButton(buttonFor(currentMode));
     } else {
       log.log("back: history empty — stay (exit via toolbar arrow)");
-      Toast.makeText(this, "Шагов назад нет. Выход — кнопкой ⬅ вверху слева", Toast.LENGTH_SHORT).show();
+      Toast.makeText(this, "Шагов назад нет. Выход — кнопкой ⬅ вверху слева", Toast.LENGTH_SHORT)
+          .show();
     }
   }
 
@@ -189,8 +215,10 @@ public class DiaryActivity extends BaseActivity {
       highlightNavButton(btnMonth);
       log.log("year→month: " + year + "-" + (month + 1));
     });
-    v.setOnNoteClickListener(() -> openNoteEditor(null, DiaryDates.noteKey("year", currentCalendar)));
-    v.setOnNoteItemClickListener(f -> openNoteEditor(f, DiaryDates.noteKey("year", currentCalendar)));
+    v.setOnNoteClickListener(
+        () -> openNoteEditor(null, DiaryDates.noteKey("year", currentCalendar)));
+    v.setOnNoteItemClickListener(
+        f -> openNoteEditor(f, DiaryDates.noteKey("year", currentCalendar)));
     contentContainer.addView(v);
     log.log("view: YEAR");
   }
@@ -207,8 +235,10 @@ public class DiaryActivity extends BaseActivity {
       highlightNavButton(btnDay);
       log.log("month→day: " + fmt(currentCalendar.getTimeInMillis()));
     });
-    v.setOnNoteClickListener(() -> openNoteEditor(null, DiaryDates.noteKey("month", currentCalendar)));
-    v.setOnNoteItemClickListener(f -> openNoteEditor(f, DiaryDates.noteKey("month", currentCalendar)));
+    v.setOnNoteClickListener(
+        () -> openNoteEditor(null, DiaryDates.noteKey("month", currentCalendar)));
+    v.setOnNoteItemClickListener(
+        f -> openNoteEditor(f, DiaryDates.noteKey("month", currentCalendar)));
     contentContainer.addView(v);
     log.log("view: MONTH");
   }
@@ -225,8 +255,10 @@ public class DiaryActivity extends BaseActivity {
       highlightNavButton(btnDay);
       log.log("week→day: " + fmt(currentCalendar.getTimeInMillis()));
     });
-    v.setOnNoteClickListener(() -> openNoteEditor(null, DiaryDates.noteKey("week", currentCalendar)));
-    v.setOnNoteItemClickListener(f -> openNoteEditor(f, DiaryDates.noteKey("week", currentCalendar)));
+    v.setOnNoteClickListener(
+        () -> openNoteEditor(null, DiaryDates.noteKey("week", currentCalendar)));
+    v.setOnNoteItemClickListener(
+        f -> openNoteEditor(f, DiaryDates.noteKey("week", currentCalendar)));
     contentContainer.addView(v);
     log.log("view: WEEK");
   }
@@ -239,8 +271,10 @@ public class DiaryActivity extends BaseActivity {
       i.putExtra("date", DiaryDates.startOfDay(currentCalendar.getTimeInMillis()));
       startActivityForResult(i, REQUEST_ADD_EVENT);
     });
-    v.setOnNoteClickListener(() -> openNoteEditor(null, DiaryDates.noteKey("day", currentCalendar)));
-    v.setOnNoteItemClickListener(f -> openNoteEditor(f, DiaryDates.noteKey("day", currentCalendar)));
+    v.setOnNoteClickListener(
+        () -> openNoteEditor(null, DiaryDates.noteKey("day", currentCalendar)));
+    v.setOnNoteItemClickListener(
+        f -> openNoteEditor(f, DiaryDates.noteKey("day", currentCalendar)));
     v.setOnEventEditListener(event -> {
       Intent i = new Intent(this, DiaryAddEventActivity.class);
       i.putExtra("event_id", event.getId());
@@ -266,13 +300,14 @@ public class DiaryActivity extends BaseActivity {
             CalendarSync.syncDiaryToCalendar(this);
             applyView(currentMode);
           }
-        })
-        .setNegativeButton("Отмена", null).show();
+        }).setNegativeButton("Отмена", null).show();
   }
 
   private void completeEvent(DiaryEvent event) {
     String repeatInfo = event.isRepeating()
-        ? "\n\n🔄 " + event.getRepeatDisplay() + " (выполнено " + (event.getOccurrenceCount() + 1) + " раз)" : "";
+        ? "\n\n🔄 " + event.getRepeatDisplay() + " (выполнено " + (event.getOccurrenceCount() + 1)
+            + " раз)"
+        : "";
     new AlertDialog.Builder(this).setTitle("Выполнение")
         .setMessage("Отметить событие \"" + event.getTitle() + "\" как выполненное?" + repeatInfo)
         .setPositiveButton("Выполнено", (d, w) -> {
@@ -289,8 +324,7 @@ public class DiaryActivity extends BaseActivity {
           log.log("event completed: " + event.getTitle());
           CalendarSync.syncDiaryToCalendar(this);
           applyView(currentMode);
-        })
-        .setNegativeButton("Отмена", null).show();
+        }).setNegativeButton("Отмена", null).show();
   }
 
   // ==================== ЗАМЕТКИ ====================
@@ -298,25 +332,33 @@ public class DiaryActivity extends BaseActivity {
   private void openNoteEditor(String noteFile, String noteKey) {
     try {
       File notesDir = new File(getFilesDir(), "diary_notes");
-      if (!notesDir.exists()) notesDir.mkdirs();
-      String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
+      if (!notesDir.exists())
+        notesDir.mkdirs();
+      String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
+          .format(new Date());
       File file;
       boolean isNew = noteFile == null || noteFile.isEmpty();
       if (!isNew) {
         file = new File(notesDir, noteFile);
-        if (!file.exists()) isNew = true;
+        if (!file.exists())
+          isNew = true;
       } else {
         file = null;
       }
       if (isNew) {
         String fileName = "note_" + timestamp + ".txt";
         file = new File(notesDir, fileName);
-        if (!file.exists()) file.createNewFile();
+        if (!file.exists())
+          file.createNewFile();
         storageManager.saveNote(new DiaryNote(fileName,
-            "Заметка от " + new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(new Date()),
+            "Заметка от "
+                + new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(new Date()),
             "", noteKey));
       }
-      if (file == null || !file.exists()) { toast("Ошибка создания файла заметки"); return; }
+      if (file == null || !file.exists()) {
+        toast("Ошибка создания файла заметки");
+        return;
+      }
 
       // Aliwir MAS_TextEditor: extras file_path / read_only / focus_input
       Intent intent = new Intent(this, MAS_TextEditor.class);
@@ -332,8 +374,7 @@ public class DiaryActivity extends BaseActivity {
   }
 
   /**
-   * ★ Фикс: Aliwir-редактор не возвращает RESULT_OK, поэтому заголовки/содержимое
-   * заметок перечитываем из файлов в onResume.
+   * ★ Фикс: Aliwir-редактор не возвращает RESULT_OK, поэтому заголовки/содержимое заметок перечитываем из файлов в onResume.
    */
   private void refreshNotesFromFiles() {
     try {
@@ -342,13 +383,15 @@ public class DiaryActivity extends BaseActivity {
       boolean changed = false;
       for (DiaryNote note : notes) {
         File f = new File(notesDir, note.getFileName());
-        if (!f.exists()) continue;
+        if (!f.exists())
+          continue;
         try (BufferedReader reader = new BufferedReader(new FileReader(f))) {
           StringBuilder content = new StringBuilder();
           String firstLine = null;
           String line;
           while ((line = reader.readLine()) != null) {
-            if (firstLine == null) firstLine = line;
+            if (firstLine == null)
+              firstLine = line;
             content.append(line).append("\n");
           }
           if (firstLine != null && !firstLine.isEmpty() && !firstLine.equals(note.getTitle())) {
@@ -381,9 +424,18 @@ public class DiaryActivity extends BaseActivity {
       popup.getMenu().add(1, 2, 2, "📂 Восстановить из бекапа");
       popup.getMenu().add(1, 3, 3, "🗑️ Очистить всё");
       popup.setOnMenuItemClickListener(item -> {
-        if (item.getItemId() == 1) { performBackup(); return true; }
-        if (item.getItemId() == 2) { performRestore(); return true; }
-        if (item.getItemId() == 3) { confirmClearAll(); return true; }
+        if (item.getItemId() == 1) {
+          performBackup();
+          return true;
+        }
+        if (item.getItemId() == 2) {
+          performRestore();
+          return true;
+        }
+        if (item.getItemId() == 3) {
+          confirmClearAll();
+          return true;
+        }
         return false;
       });
       popup.show();
@@ -400,7 +452,10 @@ public class DiaryActivity extends BaseActivity {
 
   private void performRestore() {
     String backup = storageManager.getLatestBackup();
-    if (backup == null) { toast("❌ Бекапы не найдены"); return; }
+    if (backup == null) {
+      toast("❌ Бекапы не найдены");
+      return;
+    }
     new AlertDialog.Builder(this).setTitle("Восстановление")
         .setMessage("Восстановить из бекапа? Текущие данные будут заменены.")
         .setPositiveButton("Восстановить", (d, w) -> {
@@ -409,8 +464,7 @@ public class DiaryActivity extends BaseActivity {
           log.log("restore: " + ok + " (" + backup + ")");
           CalendarSync.syncDiaryToCalendar(this);
           applyView(currentMode);
-        })
-        .setNegativeButton("Отмена", null).show();
+        }).setNegativeButton("Отмена", null).show();
   }
 
   private void confirmClearAll() {
@@ -423,8 +477,7 @@ public class DiaryActivity extends BaseActivity {
           CalendarSync.syncDiaryToCalendar(this);
           applyView(currentMode);
           toast("🗑️ Все данные удалены");
-        })
-        .setNegativeButton("Отмена", null).show();
+        }).setNegativeButton("Отмена", null).show();
   }
 
   // ==================== МЕНЮ / ЖИЗНЕННЫЙ ЦИКЛ ====================
@@ -443,8 +496,14 @@ public class DiaryActivity extends BaseActivity {
       finish();
       return true;
     }
-    if (id == R.id.diary_menu_backup) { performBackup(); return true; }
-    if (id == R.id.diary_menu_restore) { performRestore(); return true; }
+    if (id == R.id.diary_menu_backup) {
+      performBackup();
+      return true;
+    }
+    if (id == R.id.diary_menu_restore) {
+      performRestore();
+      return true;
+    }
     if (id == R.id.diary_menu_process_repeat) {
       storageManager.processPendingRepeatingEvents();
       CalendarSync.syncDiaryToCalendar(this);
@@ -477,16 +536,31 @@ public class DiaryActivity extends BaseActivity {
   }
 
   private void requestNotificationPermission() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-      requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_POST_NOTIFICATIONS);
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
+      return;
+    String perm = Manifest.permission.POST_NOTIFICATIONS;
+    if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED)
+      return;
+    PermissionHelper.Action a = PermissionHelper.plan(this, perm);
+    if (a == PermissionHelper.Action.REQUEST) {
+      PermissionHelper.markAsked(this, perm);
+      requestPermissions(new String[] { perm }, REQ_POST_NOTIFICATIONS);
+    } else {
+      // Системный диалог больше не появится — ведём прямо в настройки
+      Toast.makeText(this, "Уведомления запрещены навсегда — включите на открывшейся странице",
+          Toast.LENGTH_LONG).show();
+      if (a == PermissionHelper.Action.OPEN_NOTIFICATION_SETTINGS)
+        PermissionHelper.openNotificationSettings(this);
+      else
+        PermissionHelper.openAppSettings(this);
     }
   }
 
   @Override
   protected void onDestroy() {
     super.onDestroy();
-    if (storageManager != null) storageManager.close();
+    if (storageManager != null)
+      storageManager.close();
     log.log("onDestroy");
   }
 
@@ -494,5 +568,7 @@ public class DiaryActivity extends BaseActivity {
     return new SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(new Date(ts));
   }
 
-  private void toast(String msg) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show(); }
+  private void toast(String msg) {
+    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+  }
 }

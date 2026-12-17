@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.RingtoneManager;
 import android.net.Uri;
+import android.os.Build;
 
 import androidx.core.app.NotificationCompat;
 
@@ -69,25 +70,32 @@ public class CalendarReminderReceiver extends BroadcastReceiver {
         eventId != null ? eventId.hashCode() : 0, intent,
         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-    NotificationCompat.Builder b = new NotificationCompat.Builder(context, NotificationHelper.SOUND_CHANNEL_ID)
+    // ★ Канал выбирается по варианту звука события:
+    //   «Без звука» → беззвучный канал, иначе канал с выбранной в настройках мелодией.
+    //   На Android 8+ именно канал определяет звук; setSound() самого уведомления системой игнорируется.
+    String channelId = NotificationHelper.channelForSound(reminderSound);
+    NotificationCompat.Builder b = new NotificationCompat.Builder(context, channelId)
         .setSmallIcon(android.R.drawable.ic_menu_today)
         .setContentTitle("🔔 " + title)
         .setContentText(content)
         .setStyle(new NotificationCompat.BigTextStyle().bigText(content))
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setAutoCancel(true)
-        .setContentIntent(pi)
-        .setDefaults(Notification.DEFAULT_VIBRATE | Notification.DEFAULT_LIGHTS);
+        .setContentIntent(pi);
 
-    if ("Без звука".equals(reminderSound)) {
-      b.setSound(null);
-    } else {
-      Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-      b.setSound(soundUri);
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      // До Android 8 звук задаётся для самого уведомления
+      if ("Без звука".equals(reminderSound)) {
+        b.setSound(null);
+      } else {
+        Uri uri = NotificationHelper.getReminderSound(context);
+        b.setSound(uri != null ? uri : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
+      }
+      b.setDefaults(Notification.DEFAULT_VIBRATE | Notification.DEFAULT_LIGHTS);
     }
 
     int id = eventId != null ? eventId.hashCode() : (int) System.currentTimeMillis();
     nm.notify(id, b.build());
-    log.log("sound notification shown: id=" + id);
+    log.log("sound notification shown: id=" + id + ", channel=" + channelId);
   }
 }

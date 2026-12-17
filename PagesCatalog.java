@@ -1,12 +1,16 @@
 package com.example.aliwir;
 
+import android.content.Context;
+
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 
 /**
  * Единственное место, где описываются страницы и карточки.
- *
- * CardAction: OPEN_ACTIVITY — обычный запуск target-активности (карточки меню); PICK_AND_OPEN_* — сначала pick-режим ФМ (выбор файла), затем открытие выбранным просмотрщиком (MAS_TextEditor / ImagePreview / MAS_VideoPlayerActivity). target в этом случае игнорируется.
+ * ★ Страница 2 (индекс 1 — свайп СЛЕВА НАПРАВО от стартовой центральной страницы):
+ *   карточки «Календарь» и «Ежедневник» (перенос из Barsic).
+ * ★ Подзаголовки карточек показывают события на сегодня — «сообщения» главного экрана.
  */
 public final class PagesCatalog {
 
@@ -18,7 +22,7 @@ public final class PagesCatalog {
     public final String title;
     public final String subtitle;
     public final String icon;
-    public final Class<?> target; // только для OPEN_ACTIVITY
+    public final Class<?> target;
     public final CardAction action;
 
     public Card(String title, String subtitle, String icon, Class<?> target) {
@@ -44,8 +48,7 @@ public final class PagesCatalog {
     }
   }
 
-  private PagesCatalog() {
-  }
+  private PagesCatalog() {}
 
   public static List<Page> build() {
     List<Page> pages = new ArrayList<>();
@@ -58,25 +61,59 @@ public final class PagesCatalog {
       pages.add(new Page("Страница " + (p + 1), cards));
     }
 
-    // Страница 2 (стартовая) — меню
+    // ★ Страница 2 (индекс 1): свайп слева направо от центра — Календарь и Ежедневник
+    pages.get(1).cards[0] = new Card("Календарь", "Планирование событий", "📅", CalendarActivity.class);
+    pages.get(1).cards[1] = new Card("Ежедневник", "Заметки и события", "📔", DiaryActivity.class);
+
+    // Страница 3 (стартовая, индекс 2) — меню
     pages.get(2).cards[0] = new Card("Файловый менеджер", "Просмотр и управление файлами", "📂",
         FileManagerActivity.class);
     pages.get(2).cards[1] = new Card("Wi-Fi Direct", "Сопряжение и передача файлов", "📡",
         WifiDirectActivity.class);
 
-    // Страница 3 — текстовый редактор
-    pages.get(3).cards[0] = new Card("Текстовый редактор", "Новый документ", "📝",
-        MAS_TextEditor.class);
+    // Страница 4 — текстовый редактор
+    pages.get(3).cards[0] = new Card("Текстовый редактор", "Новый документ", "📝", MAS_TextEditor.class);
 
-    // Страница 4 — изображения
+    // Страница 5 — изображения
     pages.get(4).cards[0] = new Card("Просмотр фото", "Пустой экран · меню «Открыть»", "🖼",
         ImagePreviewActivity.class);
 
-    // ★ Страница 5 — видео
+    // Страница 6 — видео
     pages.get(5).cards[0] = new Card("Видеоплеер", "Пустой экран · «Открыть» / «Все видео»", "🎬",
         MAS_VideoPlayerActivity.class);
 
     return pages;
   }
 
+  /** Сборка с живыми подзаголовками календарных карточек (события на сегодня). */
+  public static List<Page> build(Context context) {
+    List<Page> pages = build();
+    pages.get(1).cards[0] = new Card("Календарь", calendarSubtitle(context), "📅", CalendarActivity.class);
+    pages.get(1).cards[1] = new Card("Ежедневник", diarySubtitle(context), "📔", DiaryActivity.class);
+    return pages;
+  }
+
+  /** «Сегодня: N событий» — по объединённому хранилищу календаря (включая синхронизированный дневник). */
+  public static String calendarSubtitle(Context c) {
+    try {
+      CalendarStorageManager sm = new CalendarStorageManager(c);
+      int n = sm.getEventCountForDate(DiaryDates.startOfDay(System.currentTimeMillis()));
+      sm.close();
+      return "Сегодня: " + n + " " + NotificationHelper.plural(n, "событие", "события", "событий");
+    } catch (Exception e) {
+      return "Планирование событий";
+    }
+  }
+
+  public static String diarySubtitle(Context c) {
+    try {
+      DiaryStorageManager sm = new DiaryStorageManager(c);
+      int today = sm.getEventCountForDate(DiaryDates.startOfDay(System.currentTimeMillis()));
+      int active = sm.getAllActiveEvents().size();
+      sm.close();
+      return "Сегодня: " + today + " · активных записей: " + active;
+    } catch (Exception e) {
+      return "Заметки и события";
+    }
+  }
 }

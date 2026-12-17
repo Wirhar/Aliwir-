@@ -1,30 +1,31 @@
 package com.example.aliwir;
 
-import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Build;
 import android.os.Bundle;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.viewpager2.widget.ViewPager2;
 
-import java.util.List;
-
-import android.content.Intent;
-import android.widget.ImageButton;
-
-import android.content.Intent;
 import com.example.aliwir.PagesAdapter.OnCardActionHandler;
+
 import java.io.File;
 import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Главная страница: перелистывание страниц с карточками (принцип Barsic). - Без заголовка приложения и без «Главное меню». - Сверху — панель управления (control_panel) под будущие кнопки. - На каждой странице 4 карточки для запуска активностей. - Стартовая страница — в центре, свайп в обе стороны.
+ * Главная страница: перелистывание страниц с карточками (принцип Barsic).
+ * ★ Календарь/Ежедневник — на странице 2 (свайп слева направо от центра).
+ * ★ Подзаголовки календарных карточек обновляются в onResume и по broadcast UPDATE_CALENDAR.
  */
-// было: public class MainActivity extends Activity {
 public class MainActivity extends BaseActivity implements OnCardActionHandler {
 
-  // requestCode для pick-режима ФМ при запуске просмотрщиков с карточек
   private static final int REQ_PICK_FOR_TEXT = PagesAdapter.REQ_PICK_FOR_TEXT;
   private static final int REQ_PICK_FOR_IMAGE = PagesAdapter.REQ_PICK_FOR_IMAGE;
   private static final int REQ_PICK_FOR_VIDEO = PagesAdapter.REQ_PICK_FOR_VIDEO;
@@ -34,7 +35,9 @@ public class MainActivity extends BaseActivity implements OnCardActionHandler {
   private TextView pageLabel;
   private MealseLogger log;
   private List<PagesCatalog.Page> pages;
+  private PagesAdapter adapter;
   private int startPage;
+  private BroadcastReceiver calendarUpdateReceiver;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -46,22 +49,28 @@ public class MainActivity extends BaseActivity implements OnCardActionHandler {
     log = MealseLogger.get(this, "MainActivity");
     log.log("onCreate");
 
-    pages = PagesCatalog.build();
-    startPage = 2; // стартовая — страница с файловым менеджером (фиксировано)
+    pages = PagesCatalog.build(this); // ★ с живыми подзаголовками календаря
+    startPage = 2; // стартовая — центральная страница с файловым менеджером
 
     pager = findViewById(R.id.pager);
     dots = findViewById(R.id.page_indicator);
     pageLabel = findViewById(R.id.page_label);
 
-    // ★ Кнопка настроек напротив названия приложения (как в Mealse)
     ImageButton btnSettings = findViewById(R.id.btn_settings);
     btnSettings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
 
-    // было: pager.setAdapter(new PagesAdapter(this, pages));
-    pager.setAdapter(new PagesAdapter(this, pages, this));
+    adapter = new PagesAdapter(this, pages, this);
+    pager.setAdapter(adapter);
     pager.setOffscreenPageLimit(1);
     pager.setCurrentItem(startPage, false);
 
+    buildDots();
+    updateIndicator(startPage);
+    pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+      @Override public void onPageSelected(int position) {
+        updateIndicator(position);
+      }
+    });
   }
 
   private void buildDots() {
@@ -96,7 +105,6 @@ public class MainActivity extends BaseActivity implements OnCardActionHandler {
     super.onBackPressed();
   }
 
-  /** OnCardActionHandler: запуск pick-режима ФМ для конкретного просмотрщика. */
   @Override
   public void onPickFor(int requestCode) {
     try {
@@ -110,12 +118,10 @@ public class MainActivity extends BaseActivity implements OnCardActionHandler {
     }
   }
 
-  /** Результат pick-режима: запуск соответствующего просмотрщика. */
   @Override
   protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     super.onActivityResult(requestCode, resultCode, data);
-    if (resultCode != RESULT_OK || data == null)
-      return;
+    if (resultCode != RESULT_OK || data == null) return;
 
     String path = data.getStringExtra(FileManagerActivity.EXTRA_PICKED_PATH);
     if (path == null || path.isEmpty()) {
@@ -124,12 +130,10 @@ public class MainActivity extends BaseActivity implements OnCardActionHandler {
     }
     File f = new File(path);
     if (!f.exists() || !f.isFile()) {
-      android.widget.Toast
-          .makeText(this, "Файл недоступен: " + f.getName(), android.widget.Toast.LENGTH_SHORT)
-          .show();
+      android.widget.Toast.makeText(this, "Файл недоступен: " + f.getName(),
+          android.widget.Toast.LENGTH_SHORT).show();
       return;
     }
-
     try {
       if (requestCode == REQ_PICK_FOR_TEXT) {
         MAS_TextEditor.view(this, f);
@@ -142,10 +146,55 @@ public class MainActivity extends BaseActivity implements OnCardActionHandler {
       }
     } catch (Exception e) {
       log.log("onActivityResult: launch failed: " + e.getMessage());
-      android.widget.Toast
-          .makeText(this, "Не удалось открыть: " + e.getMessage(), android.widget.Toast.LENGTH_LONG)
-          .show();
+      android.widget.Toast.makeText(this, "Не удалось открыть: " + e.getMessage(),
+          android.widget.Toast.LENGTH_LONG).show();
     }
+  }
+
+  /** ★ Обновление «сообщений» (события сегодня) на карточках страницы 2. */
+  private void refreshCalendarCards() {
+    try {
+      pages.get(1).cards[0] = new PagesCatalog.Card("Календарь",
+          PagesCatalog.calendarSubtitle(this), "📅", CalendarActivity.class);
+      pages.get(1).cards[1] = new PagesCatalog.Card("Ежедневник",
+          PagesCatalog.diarySubtitle(this), "📔", DiaryActivity.class);
+      if (adapter != null) adapter.notifyItemChanged(1);
+      log.log("calendar cards refreshed: " + pages.get(1).cards[0].subtitle);
+    } catch (Exception e) {
+      log.logError("refreshCalendarCards", e);
+    }
+  }
+
+  @Override
+  protected void onStart() {
+    super.onStart();
+    calendarUpdateReceiver = new BroadcastReceiver() {
+      @Override public void onReceive(Context context, Intent intent) {
+        if (intent != null && CalendarSync.ACTION_UPDATE.equals(intent.getAction())) {
+          log.log("UPDATE_CALENDAR received → refresh cards");
+          refreshCalendarCards();
+        }
+      }
+    };
+    IntentFilter filter = new IntentFilter(CalendarSync.ACTION_UPDATE);
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        registerReceiver(calendarUpdateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+      } else {
+        registerReceiver(calendarUpdateReceiver, filter);
+      }
+    } catch (Exception e) {
+      log.logError("register calendarUpdateReceiver", e);
+    }
+  }
+
+  @Override
+  protected void onStop() {
+    super.onStop();
+    try {
+      if (calendarUpdateReceiver != null) unregisterReceiver(calendarUpdateReceiver);
+    } catch (Exception ignored) {}
+    calendarUpdateReceiver = null;
   }
 
   private void applyHeaderTitle() {
@@ -160,5 +209,6 @@ public class MainActivity extends BaseActivity implements OnCardActionHandler {
   protected void onResume() {
     super.onResume();
     applyHeaderTitle();
+    refreshCalendarCards(); // ★ актуальные события дня при возврате на главный экран
   }
 }

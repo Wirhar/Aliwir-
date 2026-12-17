@@ -1,104 +1,244 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/app_background">
+    android:background="@color/app_background"
+    android:fillViewport="true">
 
-    <!-- Шапка -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:background="@color/surface"
-        android:paddingStart="8dp"
-        android:paddingEnd="16dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="12dp"
-        android:elevation="2dp">
+        android:orientation="vertical">
 
-        <ImageButton
-            android:id="@+id/settings_btn_back"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_arrow_back"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Назад"
-            android:scaleType="centerInside"
-            android:padding="8dp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@color/surface"
+            android:paddingStart="8dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
+            android:elevation="2dp">
+
+            <ImageButton
+                android:id="@+id/settings_btn_back"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@drawable/ic_arrow_back"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Назад"
+                android:scaleType="centerInside"
+                android:padding="8dp" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:text="Настройки"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_primary" />
+        </LinearLayout>
 
         <TextView
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:text="Настройки"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:textColor="@color/text_primary" />
+            android:text="Тема оформления"
+            android:textSize="13sp"
+            android:textColor="@color/text_secondary"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp" />
+
+        <RadioGroup
+            android:id="@+id/settings_theme_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@color/surface"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <RadioButton android:id="@+id/theme_system"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Как в системе" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+
+            <RadioButton android:id="@+id/theme_light"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Светлая" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+
+            <RadioButton android:id="@+id/theme_dark"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Тёмная" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+        </RadioGroup>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Название в шапке главной"
+            android:textSize="13sp"
+            android:textColor="@color/text_secondary"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp" />
+
+        <LinearLayout
+            android:id="@+id/row_header_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@color/surface"
+            android:padding="16dp"
+            android:clickable="true"
+            android:focusable="true">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Заголовок"
+                android:textSize="16sp"
+                android:textColor="@color/text_primary" />
+
+            <TextView
+                android:id="@+id/tv_header_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Aliwir"
+                android:textSize="15sp"
+                android:textColor="@color/accent" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Разрешения"
+            android:textSize="13sp"
+            android:textColor="@color/text_secondary"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@color/surface"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:paddingTop="12dp" android:paddingBottom="12dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:text="Доступ ко всем файлам" android:textSize="16sp" android:textColor="@color/text_primary" />
+                <Switch android:id="@+id/sw_all_files" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:paddingTop="12dp" android:paddingBottom="12dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:text="Доступ к памяти" android:textSize="16sp" android:textColor="@color/text_primary" />
+                <Switch android:id="@+id/sw_storage_legacy" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:paddingTop="12dp" android:paddingBottom="12dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:text="Фото" android:textSize="16sp" android:textColor="@color/text_primary" />
+                <Switch android:id="@+id/sw_photos" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:paddingTop="12dp" android:paddingBottom="12dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:text="Видео" android:textSize="16sp" android:textColor="@color/text_primary" />
+                <Switch android:id="@+id/sw_videos" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:paddingTop="12dp" android:paddingBottom="12dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:text="Аудио" android:textSize="16sp" android:textColor="@color/text_primary" />
+                <Switch android:id="@+id/sw_audio" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:paddingTop="12dp" android:paddingBottom="12dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:text="Устройства рядом / геолокация" android:textSize="16sp" android:textColor="@color/text_primary" />
+                <Switch android:id="@+id/sw_nearby" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:paddingTop="12dp" android:paddingBottom="12dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:text="Уведомления" android:textSize="16sp" android:textColor="@color/text_primary" />
+                <Switch android:id="@+id/sw_notifications" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Место хранения логов"
+            android:textSize="13sp"
+            android:textColor="@color/text_secondary"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp" />
+
+        <RadioGroup
+            android:id="@+id/settings_log_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@color/surface"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <RadioButton android:id="@+id/log_external"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Внешняя память (как сейчас)" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+
+            <RadioButton android:id="@+id/log_internal"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Внутренняя память (📦 Приложение/AliwirLogs)" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+        </RadioGroup>
+
+        <TextView
+            android:id="@+id/tv_log_path"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="@color/text_hint"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="24dp" />
     </LinearLayout>
-
-    <!-- Секция: тема -->
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Тема оформления"
-        android:textSize="13sp"
-        android:textColor="@color/text_secondary"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="8dp" />
-
-    <RadioGroup
-        android:id="@+id/settings_theme_group"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:background="@color/surface"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
-
-        <RadioButton
-            android:id="@+id/theme_system"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Как в системе"
-            android:textSize="16sp"
-            android:textColor="@color/text_primary"
-            android:paddingTop="12dp"
-            android:paddingBottom="12dp" />
-
-        <RadioButton
-            android:id="@+id/theme_light"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Светлая"
-            android:textSize="16sp"
-            android:textColor="@color/text_primary"
-            android:paddingTop="12dp"
-            android:paddingBottom="12dp" />
-
-        <RadioButton
-            android:id="@+id/theme_dark"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Тёмная"
-            android:textSize="16sp"
-            android:textColor="@color/text_primary"
-            android:paddingTop="12dp"
-            android:paddingBottom="12dp" />
-    </RadioGroup>
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Выбор применяется к этому приложению. На Android 12+ режим сохраняется системой и действует поверх системной темы."
-        android:textSize="12sp"
-        android:textColor="@color/text_hint"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginTop="12dp" />
-</LinearLayout>
+</ScrollView>

@@ -27,32 +27,6 @@ import android.widget.Toolbar;
 import java.util.concurrent.atomic.AtomicInteger;
 import androidx.core.content.FileProvider;
 
-import com.example.aliwir.FileTransport;
-import com.example.aliwir.FileTransportException;
-import com.example.aliwir.FileTransportFactory;
-import com.example.aliwir.RemoteFsProtocol;
-import com.example.aliwir.AttachmentInfo;
-import com.example.aliwir.Conversation;
-import com.example.aliwir.ConversationRepository;
-import com.example.aliwir.MessageCommands;
-import com.example.aliwir.NodeManager;
-import com.example.aliwir.WifiDirectManager;
-import com.example.aliwir.MealseApp;
-import com.example.aliwir.BaseActivity;
-import com.example.aliwir.R;
-import com.example.aliwir.FileEntry;
-import com.example.aliwir.FileListAdapter;
-import com.example.aliwir.FileSortType;
-import com.example.aliwir.LocalFileEntry;
-import com.example.aliwir.TrustedNode;
-import com.example.aliwir.MealseLogger;
-import com.example.aliwir.FileClipboard;
-import com.example.aliwir.FileTypeHelper;
-import com.example.aliwir.TrashManager;
-import com.example.aliwir.ImagePreviewActivity;
-import com.example.aliwir.MAS_TextEditor;
-import com.example.aliwir.MAS_VideoPlayerActivity;
-
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
@@ -68,64 +42,48 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import com.example.aliwir.MealseLogger; // уже есть
-import com.example.aliwir.TrashActivity;
-// новых импортов не требуется — ZipCompressor, LocalFileEntry, AttachmentInfo,
-// FileListAdapter, ArrayList, List уже импортированы
-
-import com.example.aliwir.ZipCompressor;
-
 import android.widget.Button;
+import android.os.Handler;
+import android.os.Looper;
 
-/**
- * Файловый менеджер Mealse.
- *
- * Источники: 1. 📱 Это устройство — внешняя память. 2. 📦 Приложение — getFilesDir(). 3. Удалённые узлы — через RemoteFsService.
- *
- * ★ Шаг 16.6: «💬 Отправить в чат» — выбор диалога → MessageCommands.sendFile.
- *
- * ★ НОВОЕ: pick-mode. Запускается с EXTRA_PICK_MODE=true из ChatActivity/CallActivity. Показывает только локальные источники (📱 Это устройство, 📦 Приложение). При тапе по файлу — setResult(RESULT_OK, Intent с extras) и finish(). Папки — обычная навигация. Долгий тап/меню действий — отключены.
- */
 public class FileManagerActivity extends BaseActivity {
 
   private static final String TAG = "FileManager";
   private static final int REQ_PICK_LOCAL_FILE = 4101;
-
   private static final String APP_SUBDIR_DEFAULT = "downloads";
   private static final String EXTERNAL_SUBDIR = "Mealse";
-
   private static final String STATE_SOURCE_KEY = "state_source_key";
   private static final String STATE_REMOTE_PATH = "state_remote_path";
   private static final String STATE_LOCAL_PATH = "state_local_path";
 
-  // ★ Pick-mode extras
   public static final String EXTRA_PICK_MODE = "pick_mode";
   public static final String EXTRA_PICKED_PATH = "picked_path";
   public static final String EXTRA_PICKED_NAME = "picked_name";
   public static final String EXTRA_PICKED_MIME = "picked_mime";
   public static final String EXTRA_PICKED_SIZE = "picked_size";
   public static final String EXTRA_PICKED_SOURCE = "picked_source";
-
   public static final String EXTRA_PICK_MODE_FOLDER = "pick_mode_folder";
   public static final String EXTRA_PICKED_IS_FOLDER = "picked_is_folder";
-  /**
-   * ★ Фильтр pick-режима: массив расширений (без точки), напр. {"txt","md"}. Показываются только папки + файлы с этими расширениями.
-   */
   public static final String EXTRA_PICK_EXTENSIONS = "pick_extensions";
-
-  /** Текст нижней кнопки-подтверждения при выборе папки (напр. «Вставить сюда»). */
   public static final String EXTRA_PICK_CONFIRM_LABEL = "pick_confirm_label";
+  public static final String EXTRA_PICKED_PATHS = "picked_paths";
+
+  // ===== Свойства: фоновый подсчёт + круговая заставка =====
+  private AlertDialog circleProgressDialog;
+  private CircleProgressView circleProgressView;
+  private TextView circleProgressSub;
+  private final Handler propsHandler = new Handler(Looper.getMainLooper());
+  private Runnable propsShowRunnable;
+  private volatile boolean propsCancelled = false;
+  private Thread propsThread;
+  private static final long PROPS_SHOW_DELAY_MS = 3000L; // заставка только если дольше 3 с
+  private static final int PROPS_MAX_DEPTH = 64; // защита от циклов/глубины
 
   private boolean pickModeFolder = false;
   private String[] pickExtensions = null;
-
   private volatile boolean destroyed = false;
   private boolean pickMode = false;
 
-  // ★ НОВОЕ: список выбранных путей в pick-mode (мультивыбор файлов и папок).
-  public static final String EXTRA_PICKED_PATHS = "picked_paths";
-
-  // ===== Views =====
   private Toolbar toolbar;
   private Spinner sourceSpinner;
   private TextView currentPathView;
@@ -134,60 +92,46 @@ public class FileManagerActivity extends BaseActivity {
   private ProgressBar loadingView;
   private ImageButton btnUp;
   private Button fmBtnPickConfirm;
+  private android.widget.ImageButton btnOverflow, btnMulti;
+  private MultiActionMode multiCallback;
+  private boolean vaultSearchMode = false;
 
-  // ===== Источники =====
   private final List<FileManagerSource> sources = new ArrayList<>();
   private FileManagerSource currentSource;
   private FileManagerSourceAdapter sourceAdapter;
 
-  // ===== Список =====
   private FileListAdapter listAdapter;
   private FileSortType sortType = FileSortType.NAME_ASC;
   private boolean showHidden = false;
 
-  // ===== Режимы =====
   private File currentLocalDir;
   private String currentRemotePath;
   private FileTransport currentTransport;
 
-  // ===== ActionMode =====
   private ActionMode actionMode;
 
-  // ===== Менеджеры =====
   private MealseLogger log;
   private NodeManager nodeManager;
   private FileTransportFactory transportFactory;
   private TrashManager trashManager;
 
-  // ===== Защита от повторной загрузки тяжёлой папки =====
   private final AtomicInteger loadGeneration = new AtomicInteger(0);
   private long lastFolderClickTime = 0L;
   private static final long FOLDER_CLICK_DEBOUNCE_MS = 500;
 
-  // ===== Paste state =====
-  private int pasteTotal = 0;
-  private int pasteCompleted = 0;
-  private int pasteSuccess = 0;
-  private int pasteFailed = 0;
+  private int pasteTotal = 0, pasteCompleted = 0, pasteSuccess = 0, pasteFailed = 0;
   private Runnable pasteDoneCallback;
 
-  // ===== Прогресс-диалог =====
   private AlertDialog progressDialog;
   private ProgressBar dialogProgressBar;
   private TextView dialogMessage, dialogPercent;
-
   private boolean storageDialogShown = false;
 
-  // ★ Шаг 16.6: executor для sendFileToChat
   private final ExecutorService chatExecutor = Executors.newSingleThreadExecutor(r -> {
     Thread t = new Thread(r, "FmSendToChat");
     t.setDaemon(true);
     return t;
   });
-
-  // ============================================================
-  // Lifecycle
-  // ============================================================
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -196,15 +140,10 @@ public class FileManagerActivity extends BaseActivity {
     log.log("══ onCreate START ══");
     log.log("SDK=" + Build.VERSION.SDK_INT);
 
-    // ★ pick-mode читаем ДО initToolbar
-    pickMode = getIntent().getBooleanExtra(EXTRA_PICK_MODE, false);
-    log.log("pickMode=" + pickMode);
-
     pickMode = getIntent().getBooleanExtra(EXTRA_PICK_MODE, false);
     pickModeFolder = getIntent().getBooleanExtra(EXTRA_PICK_MODE_FOLDER, false);
-    log.log("pickMode=" + pickMode + ", pickModeFolder=" + pickModeFolder);
-
     pickExtensions = getIntent().getStringArrayExtra(EXTRA_PICK_EXTENSIONS);
+    log.log("pickMode=" + pickMode + ", pickModeFolder=" + pickModeFolder);
 
     setContentView(R.layout.activity_file_manager);
 
@@ -219,7 +158,6 @@ public class FileManagerActivity extends BaseActivity {
     initViews();
     initToolbar();
 
-    // ★ Нижняя кнопка «Вставить/Перенести» в режиме выбора папки
     fmBtnPickConfirm = findViewById(R.id.fm_btn_pick_confirm);
     if (pickModeFolder && fmBtnPickConfirm != null) {
       String label = getIntent().getStringExtra(EXTRA_PICK_CONFIRM_LABEL);
@@ -229,9 +167,8 @@ public class FileManagerActivity extends BaseActivity {
     }
 
     buildSources();
-    if (pickMode) {
+    if (pickMode)
       buildSourcesForPick();
-    }
     sourceAdapter.replaceAll(sources);
 
     FileManagerSource initial = null;
@@ -259,9 +196,8 @@ public class FileManagerActivity extends BaseActivity {
           ? FileManagerSource.local(getInitialExternalRoot().getAbsolutePath())
           : sources.get(0);
     }
-    if (initialLocalDir == null) {
+    if (initialLocalDir == null)
       initialLocalDir = new File(initial.rootPath);
-    }
 
     currentSource = initial;
     currentLocalDir = initialLocalDir;
@@ -283,43 +219,34 @@ public class FileManagerActivity extends BaseActivity {
     }
 
     checkStoragePermission(false);
-
     log.log("══ onCreate END ══");
   }
 
   @Override
   protected void onSaveInstanceState(Bundle out) {
     super.onSaveInstanceState(out);
-    if (currentSource != null) {
+    if (currentSource != null)
       out.putString(STATE_SOURCE_KEY, currentSource.key());
-    }
-    if (currentRemotePath != null) {
+    if (currentRemotePath != null)
       out.putString(STATE_REMOTE_PATH, currentRemotePath);
-    }
-    if (currentLocalDir != null) {
+    if (currentLocalDir != null)
       out.putString(STATE_LOCAL_PATH, currentLocalDir.getAbsolutePath());
-    }
   }
 
   @Override
   protected void onResume() {
     super.onResume();
-
     destroyed = false;
-
     checkStoragePermission(true);
-
     FileManagerSource keep = currentSource;
     buildSources();
-    if (pickMode) {
+    if (pickMode)
       buildSourcesForPick();
-    }
     sourceAdapter.replaceAll(sources);
-
     int idx = keep != null ? sourceAdapter.indexOf(keep) : -1;
-    if (idx >= 0) {
+    if (idx >= 0)
       sourceSpinner.setSelection(idx);
-    } else if (!sources.isEmpty()) {
+    else if (!sources.isEmpty()) {
       currentSource = sources.get(0);
       sourceSpinner.setSelection(0);
       setSource(currentSource);
@@ -328,6 +255,7 @@ public class FileManagerActivity extends BaseActivity {
 
   @Override
   protected void onDestroy() {
+    cancelPropertiesTask();
     destroyed = true;
     loadGeneration.incrementAndGet();
     if (actionMode != null) {
@@ -353,15 +281,9 @@ public class FileManagerActivity extends BaseActivity {
     super.onDestroy();
   }
 
-  // ============================================================
-  // Разрешение «Все файлы»
-  // ============================================================
-
   private void checkStoragePermission(boolean fromResume) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
       return;
-    }
-
     boolean hasAccess;
     try {
       hasAccess = Environment.isExternalStorageManager();
@@ -369,36 +291,26 @@ public class FileManagerActivity extends BaseActivity {
       log.warn("isExternalStorageManager: " + t.getMessage());
       hasAccess = false;
     }
-
     log.log("checkStoragePermission: hasAccess=" + hasAccess + ", fromResume=" + fromResume);
-
     if (hasAccess) {
       if (currentSource != null && currentSource.isLocal()
           && !currentSource.rootPath.startsWith(getFilesDir().getAbsolutePath())) {
-        log.log("Разрешение выдано — перезагружаем локальный источник");
         reloadCurrent();
       }
       return;
     }
-
-    if (!fromResume && storageDialogShown) {
+    if (!fromResume && storageDialogShown)
       return;
-    }
     storageDialogShown = true;
     showStoragePermissionDialog();
   }
 
   private void showStoragePermissionDialog() {
-    if (isFinishing() || isUiAlive() == false && destroyed)
+    if (isFinishing() || (!isUiAlive() && destroyed))
       return;
-
     try {
-      new AlertDialog.Builder(this).setTitle("Доступ к файлам")
-          .setMessage("Для отображения файлов на устройстве "
-              + "требуется разрешение «Доступ ко всем файлам».\n\n"
-              + "Нажмите «Открыть настройки», найдите Mealse в списке "
-              + "и включите «Разрешить управление всеми файлами».\n\n"
-              + "Без этого разрешения будет доступна только папка «📦 Приложение».")
+      new AlertDialog.Builder(this).setTitle("Доступ к файлам").setMessage(
+          "Для отображения файлов на устройстве требуется разрешение «Доступ ко всем файлам».\n\nНажмите «Открыть настройки» и включите «Разрешить управление всеми файлами».\n\nБез этого разрешения будет доступна только папка «📦 Приложение».")
           .setPositiveButton("Открыть настройки", (d, w) -> openStorageSettings())
           .setNegativeButton("Только «Приложение»", (d, w) -> d.dismiss()).setCancelable(true)
           .show();
@@ -412,16 +324,11 @@ public class FileManagerActivity extends BaseActivity {
       Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
       intent.setData(Uri.parse("package:" + getPackageName()));
       startActivity(intent);
-      log.log("Открыты настройки MANAGE_APP_ALL_FILES_ACCESS_PERMISSION");
     } catch (Exception e) {
-      log.warn("ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION: " + e.getMessage());
       try {
-        Intent fallback = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
-        startActivity(fallback);
-        log.log("Открыт общий экран MANAGE_ALL_FILES_ACCESS_PERMISSION");
+        startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
       } catch (Exception e2) {
-        log.logError("Не удалось открыть настройки", e2);
-        toast("Откройте вручную: Настройки → Приложения → Mealse → Разрешения");
+        toast("Откройте вручную: Настройки → Приложения → Разрешения");
       }
     }
   }
@@ -431,16 +338,10 @@ public class FileManagerActivity extends BaseActivity {
       return false;
     if (isFinishing())
       return false;
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-      if (isDestroyed())
-        return false;
-    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && isDestroyed())
+      return false;
     return listAdapter != null;
   }
-
-  // ============================================================
-  // Init
-  // ============================================================
 
   private void initViews() {
     toolbar = findViewById(R.id.fm_toolbar);
@@ -469,11 +370,6 @@ public class FileManagerActivity extends BaseActivity {
     listView.setOnItemLongClickListener((parent, view, position, id) -> {
       if (!isUiAlive())
         return false;
-      // ★ ИЗМЕНЕНО: в pick-mode long-press теперь ВКЛЮЧАЕТ мультивыбор
-      // (раньше — return false, и выбрать несколько файлов было нельзя).
-      // Одиночный тап по файлу в pick-mode по-прежнему возвращает его сразу
-      // (см. onFileClicked → pickFileAndFinish), а long-press → ActionMode
-      // с пунктами «✓ Выбрать» / «🗜 В ZIP».
       if (!listAdapter.isMultiSelectMode()) {
         startMultiSelect(position);
         return true;
@@ -482,9 +378,8 @@ public class FileManagerActivity extends BaseActivity {
     });
 
     btnUp.setOnClickListener(v -> {
-      if (!isUiAlive())
-        return;
-      goUp();
+      if (isUiAlive())
+        goUp();
     });
 
     sourceAdapter = new FileManagerSourceAdapter(this);
@@ -495,9 +390,8 @@ public class FileManagerActivity extends BaseActivity {
         if (!isUiAlive())
           return;
         FileManagerSource s = sourceAdapter.getItem(position);
-        if (currentSource == null || !currentSource.equals(s)) {
+        if (currentSource == null || !currentSource.equals(s))
           setSource(s);
-        }
       }
 
       @Override
@@ -510,14 +404,91 @@ public class FileManagerActivity extends BaseActivity {
     setSupportActionBar(toolbar);
     if (getSupportActionBar() != null) {
       getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-      if (pickModeFolder) {
+      if (pickModeFolder)
         getSupportActionBar().setTitle("Выберите папку");
-      } else if (pickMode) {
+      else if (pickMode)
         getSupportActionBar()
             .setTitle(pickExtensions != null ? "Выберите текстовый файл" : "Выберите файл");
-      }
     }
     setHomeClickListener(this::finish);
+
+    btnOverflow = new android.widget.ImageButton(this);
+    btnOverflow.setImageResource(R.drawable.ic_more_vert);
+    btnOverflow.setBackgroundColor(0);
+    btnOverflow.setOnClickListener(v -> showStartMenu());
+    toolbar.addView(btnOverflow,
+        new android.widget.Toolbar.LayoutParams(android.widget.Toolbar.LayoutParams.WRAP_CONTENT,
+            android.widget.Toolbar.LayoutParams.WRAP_CONTENT, android.view.Gravity.END));
+
+    btnMulti = new android.widget.ImageButton(this);
+    btnMulti.setImageResource(R.drawable.ic_more_vert);
+    btnMulti.setBackgroundColor(0);
+    btnMulti.setOnClickListener(v -> showMultiMenu());
+    toolbar.addView(btnMulti,
+        new android.widget.Toolbar.LayoutParams(android.widget.Toolbar.LayoutParams.WRAP_CONTENT,
+            android.widget.Toolbar.LayoutParams.WRAP_CONTENT, android.view.Gravity.END));
+
+    refreshMenuVisibility();
+  }
+
+  private void refreshMenuVisibility() {
+    boolean selecting = actionMode != null;
+    boolean filePick = pickMode && !pickModeFolder;
+    if (btnOverflow != null)
+      btnOverflow.setVisibility(!selecting && !filePick ? View.VISIBLE : View.GONE);
+    if (btnMulti != null)
+      btnMulti.setVisibility(selecting ? View.VISIBLE : View.GONE);
+  }
+
+  private void showStartMenu() {
+    android.widget.PopupMenu pm = new android.widget.PopupMenu(this, btnOverflow);
+    getMenuInflater().inflate(R.menu.menu_file_manager, pm.getMenu());
+    onPrepareOptionsMenu(pm.getMenu());
+    if (isInVault()) {
+      pm.getMenu().add(0, 0x7A01, 0, "Сменить пароль Aliwir").setIcon(R.drawable.ic_settings);
+      pm.getMenu().add(0, 0x7A02, 0, "Убрать пароль Aliwir").setIcon(R.drawable.ic_close);
+    }
+    IconTitleMenu.show(this, "Меню", pm.getMenu(), item -> {
+      int id = item.getItemId();
+      if (id == 0x7A01) {
+        askVaultPassword();
+        return;
+      }
+      if (id == 0x7A02) {
+        VaultManager.clear(this);
+        return;
+      }
+      onOptionsItemSelected(item);
+    });
+  }
+
+  private void showMultiMenu() {
+    if (actionMode == null || multiCallback == null)
+      return;
+    android.widget.PopupMenu pm = new android.widget.PopupMenu(this, btnMulti);
+    getMenuInflater().inflate(R.menu.menu_file_manager_multi, pm.getMenu());
+    prepareMultiMenu(pm.getMenu());
+    IconTitleMenu.show(this, "Выбрано: " + listAdapter.getSelectedCount(), pm.getMenu(),
+        item -> multiCallback.onActionItemClicked(actionMode, item));
+  }
+
+  private void prepareMultiMenu(Menu menu) {
+    final boolean pick = pickMode;
+    int n = listAdapter != null ? listAdapter.getSelectedCount() : 0;
+    boolean singleLocal = n == 1 && currentSource != null && currentSource.isLocal();
+    setVisible(menu, R.id.fm_multi_copy, !pick);
+    setVisible(menu, R.id.fm_multi_move, !pick);
+    setVisible(menu, R.id.fm_multi_delete, !pick);
+    setVisible(menu, R.id.fm_multi_download,
+        !pick && currentSource != null && currentSource.isRemote());
+    setVisible(menu, R.id.fm_multi_compress,
+        !pick && currentSource != null && currentSource.isLocal());
+    setVisible(menu, R.id.fm_multi_paste, !pick && !FileClipboard.isEmpty());
+    setVisible(menu, R.id.fm_multi_select_all, !pick);
+    setVisible(menu, R.id.fm_multi_properties, singleLocal);
+    setVisible(menu, R.id.fm_multi_rename, singleLocal);
+    setVisible(menu, R.id.fm_multi_pick_done, pick);
+    setVisible(menu, R.id.fm_multi_pick_zip, pick);
   }
 
   private File getInitialExternalRoot() {
@@ -527,49 +498,18 @@ public class FileManagerActivity extends BaseActivity {
     return getFilesDir();
   }
 
-  /**
-   * ★ ИЗМЕНЕНО (правка G): подключение menu_file_manager с сохранением всей исходной логики pick-mode.
-   *
-   * Что было: if (pickMode && !pickModeFolder) return false; // файл-pick — без меню getMenuInflater().inflate(R.menu.menu_file_manager, menu); return true;
-   *
-   * Что стало: - логика pick-mode файла сохранена (return false — меню не нужно); - добавлена диагностика: если menu_file_manager пуст/битый — логируем, чтобы понять, почему «меню не отображается»; - всё остальное — как было.
-   *
-   * ВАЖНО: если FileManagerActivity использует android.widget.Toolbar (без AppCompat) — toolbar должен быть установлен через setActionBar(toolbar) (НЕ setSupportActionBar), иначе onCreateOptionsMenu не вызовется и меню не появится вообще.
-   */
   @Override
   public boolean onCreateOptionsMenu(Menu menu) {
-    if (pickMode && !pickModeFolder) {
-      // Только pick-mode файла — без меню.
-      // (Выбор одного файла не требует refresh/new_folder/paste/trash.)
-      return false;
-    }
-    getMenuInflater().inflate(R.menu.menu_file_manager, menu);
-    if (menu.size() == 0) {
-      // ★ Диагностика: меню инфлейтнулось, но пустое — R.menu.menu_file_manager
-      // пуст или все пункты android:visible="false" без onPrepare.
-      android.util.Log.w("FileManagerActivity",
-          "onCreateOptionsMenu: menu_file_manager пуст после inflate — "
-              + "проверьте res/menu/menu_file_manager.xml");
-    }
-    return true;
+    return false;
   }
 
-  /**
-   * ★ ИЗМЕНЕНО (правка G): onPrepareOptionsMenu с сохранением всей исходной логики (pickMode/pickModeFolder, FileClipboard COPY/MOVE, new_text только для local, showHidden) и добавлением видимости пунктов, которые в pick-mode не имеют смысла.
-   *
-   * Ключевое исправление: раньше в ветке `if (pickMode) { ... return ... }` обновлялся ТОЛЬКО fm_menu_pick_this_folder, а paste/new_text/showHidden не обновлялись — в pick-режиме панель вставки могла показывать устаревшее состояние. Теперь обновление paste вынесено ДО ветвления.
-   *
-   * Также добавлено: в pick-mode скрываем refresh/new_folder/new_text/ search/trash/sort — они не имеют смысла при выборе файла/папки (пользователь не должен создавать папки/корзину в чужом дереве).
-   */
   @Override
   public boolean onPrepareOptionsMenu(Menu menu) {
-    // ---- 1. Paste: обновляем ВСЕГДА (и в pick-mode тоже), т.к. в
-    // pick-modeFolder пользователь может вставить в выбранную папку.
     MenuItem pasteItem = menu.findItem(R.id.fm_menu_paste);
     if (pasteItem != null) {
-      if (FileClipboard.isEmpty()) {
+      if (FileClipboard.isEmpty())
         pasteItem.setVisible(false);
-      } else {
+      else {
         pasteItem.setVisible(true);
         int count = FileClipboard.size();
         FileClipboard.Op op = FileClipboard.getOp();
@@ -578,60 +518,35 @@ public class FileManagerActivity extends BaseActivity {
         pasteItem.setTitle(icon + " " + verb + " (" + count + ")");
       }
     }
-
-    // ---- 2. Pick-mode: показываем «Выбрать эту папку» только если
-    // выбран режим папки. Остальные пункты скрываем.
     if (pickMode) {
       MenuItem pickItem = menu.findItem(R.id.fm_menu_pick_this_folder);
-      if (pickItem != null) {
+      if (pickItem != null)
         pickItem.setVisible(pickModeFolder);
-      }
-      // ★ НОВОЕ: в pick-режиме скрываем операции, не имеющие смысла.
       setVisible(menu, R.id.fm_menu_refresh, false);
       setVisible(menu, R.id.fm_menu_new_folder, false);
       setVisible(menu, R.id.fm_menu_new_text, false);
       setVisible(menu, R.id.fm_menu_search, false);
       setVisible(menu, R.id.fm_menu_trash, false);
       setVisible(menu, R.id.fm_menu_sort, false);
-      // show_hidden оставляем — пользователю полезно видеть скрытые
-      // файлы при выборе. Если не нужно — раскомментируйте:
-      // setVisible(menu, R.id.fm_menu_show_hidden, false);
       return super.onPrepareOptionsMenu(menu);
     }
-
-    // ---- 3. Обычный режим (не pick).
-    // fm_menu_pick_this_folder всегда скрыт.
     MenuItem pickItem = menu.findItem(R.id.fm_menu_pick_this_folder);
-    if (pickItem != null) {
+    if (pickItem != null)
       pickItem.setVisible(false);
-    }
-
     MenuItem hiddenItem = menu.findItem(R.id.fm_menu_show_hidden);
     if (hiddenItem != null)
       hiddenItem.setChecked(showHidden);
-
-    // new_text — только для локального источника (не для удалённого).
     MenuItem newTextItem = menu.findItem(R.id.fm_menu_new_text);
-    if (newTextItem != null) {
-      boolean isLocal = currentSource != null && currentSource.isLocal();
-      newTextItem.setVisible(isLocal);
-    }
-
-    // refresh/new_folder/search/trash/sort — видимы по умолчанию
-    // (их visible в XML = true). Явно включаем на случай, если
-    // предыдущий onPrepare их скрыл (например, при выходе из pick-mode).
+    if (newTextItem != null)
+      newTextItem.setVisible(currentSource != null && currentSource.isLocal());
     setVisible(menu, R.id.fm_menu_refresh, true);
     setVisible(menu, R.id.fm_menu_new_folder, true);
     setVisible(menu, R.id.fm_menu_search, true);
     setVisible(menu, R.id.fm_menu_trash, true);
     setVisible(menu, R.id.fm_menu_sort, true);
-
     return super.onPrepareOptionsMenu(menu);
   }
 
-  /**
-   * ★ НОВОЕ (правка G): безопасная установка видимости пункта меню. Если пункт не найден (например, его нет в menu_file_manager.xml) — молча пропускаем, не роняя onPrepareOptionsMenu.
-   */
   private void setVisible(Menu menu, int itemId, boolean visible) {
     MenuItem item = menu.findItem(itemId);
     if (item != null)
@@ -645,9 +560,8 @@ public class FileManagerActivity extends BaseActivity {
       finish();
       return true;
     }
-    if (pickMode) {
+    if (pickMode)
       return super.onOptionsItemSelected(item);
-    }
     if (id == R.id.fm_menu_refresh) {
       reloadCurrent();
       return true;
@@ -714,7 +628,6 @@ public class FileManagerActivity extends BaseActivity {
     reloadCurrent();
   }
 
-  /** ★ НОВОЕ: возвращает текущую папку как результат pick-mode-folder. */
   private void pickCurrentFolderAndFinish() {
     try {
       if (currentSource == null || !currentSource.isLocal()) {
@@ -737,25 +650,14 @@ public class FileManagerActivity extends BaseActivity {
     }
   }
 
-  // ============================================================
-  // Источники
-  // ============================================================
-
   private void buildSources() {
     sources.clear();
-
-    File ext = getInitialExternalRoot();
-    sources.add(FileManagerSource.local(ext.getAbsolutePath()));
-
+    sources.add(FileManagerSource.local(getInitialExternalRoot().getAbsolutePath()));
     File appInternal = getFilesDir();
-    if (appInternal != null && appInternal.exists()) {
+    if (appInternal != null && appInternal.exists())
       sources.add(FileManagerSource.localApp(appInternal.getAbsolutePath()));
-    }
-
-    if (pickMode) {
+    if (pickMode)
       return;
-    }
-
     try {
       List<TrustedNode> nodes = nodeManager.getAllNodes();
       for (TrustedNode n : nodes) {
@@ -773,12 +675,10 @@ public class FileManagerActivity extends BaseActivity {
 
   private void buildSourcesForPick() {
     sources.clear();
-    File ext = getInitialExternalRoot();
-    sources.add(FileManagerSource.local(ext.getAbsolutePath()));
+    sources.add(FileManagerSource.local(getInitialExternalRoot().getAbsolutePath()));
     File appInternal = getFilesDir();
-    if (appInternal != null && appInternal.exists()) {
+    if (appInternal != null && appInternal.exists())
       sources.add(FileManagerSource.localApp(appInternal.getAbsolutePath()));
-    }
     if (sourceAdapter != null)
       sourceAdapter.replaceAll(sources);
   }
@@ -786,7 +686,6 @@ public class FileManagerActivity extends BaseActivity {
   private void setSource(FileManagerSource source) {
     log.log("setSource: " + source.displayName);
     currentSource = source;
-
     if (source.isLocal()) {
       currentLocalDir = new File(source.rootPath);
       currentRemotePath = null;
@@ -794,43 +693,33 @@ public class FileManagerActivity extends BaseActivity {
       reloadCurrent();
       return;
     }
-
     try {
       currentTransport = transportFactory.forNode(source.node);
     } catch (FileTransportException e) {
       toast(humanizeError(e));
       return;
     }
-
     showLoading(true);
     updatePathView("Подключение к " + source.displayName + "…");
     if (listAdapter != null)
       listAdapter.clear();
     updateEmptyView(false);
-
     final FileManagerSource requestSource = source;
-
     currentTransport.info(new FileTransport.InfoCallback() {
       @Override
       public void onResult(RemoteFsProtocol.RemoteRootInfo info) {
-        if (!isUiAlive())
-          return;
-        if (currentSource != requestSource)
+        if (!isUiAlive() || currentSource != requestSource)
           return;
         showLoading(false);
-        log.log("info() OK: " + info);
         currentRemotePath = info.rootPath != null ? info.rootPath : "/";
         loadRemote(currentRemotePath);
       }
 
       @Override
       public void onError(FileTransportException e) {
-        if (!isUiAlive())
-          return;
-        if (currentSource != requestSource)
+        if (!isUiAlive() || currentSource != requestSource)
           return;
         showLoading(false);
-        log.logError("info() FAILED", e);
         if (listAdapter != null)
           listAdapter.clear();
         updatePathView("(нет соединения)");
@@ -843,24 +732,17 @@ public class FileManagerActivity extends BaseActivity {
   private void showConnectErrorDialog(FileTransportException e, FileManagerSource src) {
     if (!isUiAlive())
       return;
-
-    String title;
-    String message;
+    String title, message;
     if (e.getCode() == FileTransportException.CODE_ACCESS_DENIED) {
       title = "Доступ не разрешён";
-      message = "Узел «" + src.displayName + "» не дал доступ к своим файлам.\n\n"
-          + "Попросите владельца узла:\n" + "• открыть Mealse на своём устройстве,\n"
-          + "• тапнуть по этому узлу в списке,\n" + "• выбрать «🔐 Разрешить доступ к файлам».";
+      message = "Узел «" + src.displayName + "» не дал доступ к своим файлам.";
     } else if (e.getCode() == FileTransportException.CODE_NETWORK) {
       title = "Узел недоступен";
-      message = "Не удалось связаться с узлом «" + src.displayName + "».\n\n" + "Проверьте:\n"
-          + "• узел включён и в той же сети (или подключён по Wi-Fi Direct),\n"
-          + "• на узле запущен сервер файлов (Mealse → «Файлы»).";
+      message = "Не удалось связаться с узлом «" + src.displayName + "».";
     } else {
       title = "Ошибка";
       message = humanizeError(e);
     }
-
     new AlertDialog.Builder(this).setTitle(title).setMessage(message)
         .setPositiveButton("Повторить", (d, w) -> setSource(src))
         .setNegativeButton("Закрыть", (d, w) -> {
@@ -872,20 +754,15 @@ public class FileManagerActivity extends BaseActivity {
         }).setCancelable(false).show();
   }
 
-  // ============================================================
-  // Загрузка содержимого
-  // ============================================================
-
   private void reloadCurrent() {
     if (currentSource == null)
       return;
-    if (currentSource.isLocal()) {
+    if (currentSource.isLocal())
       loadLocal(currentLocalDir);
-    } else if (currentRemotePath != null) {
+    else if (currentRemotePath != null)
       loadRemote(currentRemotePath);
-    } else {
+    else
       setSource(currentSource);
-    }
   }
 
   private void loadLocal(File dir) {
@@ -895,15 +772,12 @@ public class FileManagerActivity extends BaseActivity {
       toast("Папка недоступна");
       return;
     }
-
     final int generation = loadGeneration.incrementAndGet();
     final File requestDir = dir;
     final boolean requestShowHidden = showHidden;
     final FileSortType requestSort = sortType;
-
     showLoading(true);
     updatePathView(dir.getAbsolutePath());
-
     new Thread(() -> {
       List<FileEntry> entries = new ArrayList<>();
       File[] children = null;
@@ -912,7 +786,6 @@ public class FileManagerActivity extends BaseActivity {
       } catch (Throwable t) {
         log.logError("listFiles", t);
       }
-
       if (children == null) {
         final boolean hasPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.R
             || Environment.isExternalStorageManager();
@@ -920,40 +793,31 @@ public class FileManagerActivity extends BaseActivity {
           if (!isUiAlive() || generation != loadGeneration.get())
             return;
           showLoading(false);
-          log.warn("loadLocal: listFiles() == null для " + requestDir.getAbsolutePath());
-          if (!hasPerm) {
+          if (!hasPerm)
             checkStoragePermission(false);
-          }
           toast("Нет доступа к папке");
           listAdapter.replaceAll(new ArrayList<>());
           updateEmptyView(true);
         });
         return;
       }
-
       for (File f : children) {
-        if (generation != loadGeneration.get()) {
+        if (generation != loadGeneration.get())
           return;
-        }
         if (!requestShowHidden && f.isHidden())
           continue;
-        // ★ pick-фильтр: только папки + подходящие расширения
+        if (VaultManager.isVaultRoot(FileManagerActivity.this, f))
+          continue;
         if (pickMode && pickExtensions != null && !f.isDirectory()
             && !matchesPickExtensions(f.getName()))
           continue;
         entries.add(new LocalFileEntry(f));
       }
-
       Collections.sort(entries, buildComparator(requestSort));
-
       final List<FileEntry> finalEntries = entries;
-
       runOnUiThread(() -> {
-        if (!isUiAlive())
+        if (!isUiAlive() || generation != loadGeneration.get())
           return;
-        if (generation != loadGeneration.get()) {
-          return;
-        }
         showLoading(false);
         listAdapter.replaceAll(finalEntries);
         updatePathView(requestDir.getAbsolutePath());
@@ -966,19 +830,14 @@ public class FileManagerActivity extends BaseActivity {
   private void loadRemote(String path) {
     if (currentTransport == null || !isUiAlive())
       return;
-
     showLoading(true);
-
     final String requestPath = path;
     final FileTransport requestTransport = currentTransport;
     final FileManagerSource requestSource = currentSource;
-
     currentTransport.list(path, new FileTransport.ListCallback() {
       @Override
       public void onResult(String resultPath, List<FileEntry> entries) {
-        if (!isUiAlive())
-          return;
-        if (requestTransport != currentTransport || requestSource != currentSource)
+        if (!isUiAlive() || requestTransport != currentTransport || requestSource != currentSource)
           return;
         showLoading(false);
         if (entries == null)
@@ -998,12 +857,9 @@ public class FileManagerActivity extends BaseActivity {
 
       @Override
       public void onError(FileTransportException e) {
-        if (!isUiAlive())
-          return;
-        if (requestTransport != currentTransport || requestSource != currentSource)
+        if (!isUiAlive() || requestTransport != currentTransport || requestSource != currentSource)
           return;
         showLoading(false);
-        log.logError("list remote", e);
         toast(humanizeError(e));
       }
     });
@@ -1046,43 +902,33 @@ public class FileManagerActivity extends BaseActivity {
     };
   }
 
-  // ============================================================
-  // Навигация
-  // ============================================================
-
   private void onFileClicked(FileEntry entry) {
     if (pickMode) {
       if (entry == null)
         return;
       if (entry.isDirectory()) {
-        // Навигация (как обычно)
         long now = System.currentTimeMillis();
         if (now - lastFolderClickTime < FOLDER_CLICK_DEBOUNCE_MS)
           return;
         lastFolderClickTime = now;
-        if (entry.isRemote()) {
+        if (entry.isRemote())
           loadRemote(entry.getPath());
-        } else if (entry instanceof LocalFileEntry) {
+        else if (entry instanceof LocalFileEntry)
           loadLocal(((LocalFileEntry) entry).getFile());
-        }
         return;
       }
       if (pickModeFolder) {
-        // Тап по файлу в pick-mode-folder — игнор (выбирается папка).
-        toast("Нажмите «✓ Выбрать» вверху, чтобы выбрать текущую папку");
+        toast("Нажмите «✓ Выбрать», чтобы выбрать текущую папку");
         return;
       }
       pickFileAndFinish(entry);
       return;
     }
-
     if (entry.isDirectory()) {
       long now = System.currentTimeMillis();
-      if (now - lastFolderClickTime < FOLDER_CLICK_DEBOUNCE_MS) {
+      if (now - lastFolderClickTime < FOLDER_CLICK_DEBOUNCE_MS)
         return;
-      }
       lastFolderClickTime = now;
-
       if (entry.isRemote())
         loadRemote(entry.getPath());
       else if (entry instanceof LocalFileEntry)
@@ -1108,6 +954,37 @@ public class FileManagerActivity extends BaseActivity {
     }
   }
 
+  @Override
+  public void onBackPressed() {
+    if (actionMode != null) {
+      actionMode.finish();
+      return;
+    }
+    if (pickMode) {
+      finish();
+      return;
+    }
+    if (canGoUp()) {
+      goUp();
+      return;
+    }
+    finish();
+  }
+
+  private boolean canGoUp() {
+    if (currentSource == null)
+      return false;
+    if (currentSource.isLocal()) {
+      if (currentLocalDir == null)
+        return false;
+      if (isInVault())
+        return true;
+      return !currentLocalDir.equals(new File(currentSource.rootPath));
+    }
+    String p = parentPath(currentRemotePath);
+    return p != null && !p.equals(currentRemotePath);
+  }
+
   private void goUp() {
     if (currentSource == null)
       return;
@@ -1115,8 +992,11 @@ public class FileManagerActivity extends BaseActivity {
     if (now - lastFolderClickTime < FOLDER_CLICK_DEBOUNCE_MS)
       return;
     lastFolderClickTime = now;
-
     if (currentSource.isLocal()) {
+      if (isInVault()) {
+        loadLocal(new File(currentSource.rootPath));
+        return;
+      }
       File parent = currentLocalDir != null ? currentLocalDir.getParentFile() : null;
       if (parent != null)
         loadLocal(parent);
@@ -1139,38 +1019,26 @@ public class FileManagerActivity extends BaseActivity {
   }
 
   private void updatePathView(String path) {
-    if (!isUiAlive())
-      return;
-    if (currentPathView != null)
+    if (isUiAlive() && currentPathView != null)
       currentPathView.setText(path);
   }
 
   private void updateEmptyView(boolean empty) {
-    if (!isUiAlive())
-      return;
-    if (emptyView == null)
+    if (!isUiAlive() || emptyView == null)
       return;
     if (empty) {
       emptyView.setVisibility(View.VISIBLE);
       emptyView
           .setText(currentSource != null && currentSource.isRemote() ? "📂 Удалённая папка пуста"
               : "📂 Папка пуста");
-    } else {
+    } else
       emptyView.setVisibility(View.GONE);
-    }
   }
 
   private void showLoading(boolean show) {
-    if (!isUiAlive())
-      return;
-    if (loadingView != null) {
+    if (isUiAlive() && loadingView != null)
       loadingView.setVisibility(show ? View.VISIBLE : View.GONE);
-    }
   }
-
-  // ============================================================
-  // Меню действий с файлом
-  // ============================================================
 
   private void showFileActions(FileEntry entry) {
     if (!isUiAlive())
@@ -1179,12 +1047,9 @@ public class FileManagerActivity extends BaseActivity {
       pickFileAndFinish(entry);
       return;
     }
-
     List<String> actions = new ArrayList<>();
     List<Runnable> runnables = new ArrayList<>();
-
     final boolean canPaste = !FileClipboard.isEmpty();
-
     if (entry.isRemote()) {
       if (!entry.isDirectory()) {
         actions.add("📂 Открыть");
@@ -1235,138 +1100,78 @@ public class FileManagerActivity extends BaseActivity {
       actions.add("🗑 Удалить");
       runnables.add(() -> confirmDelete(entry));
     }
-
     new AlertDialog.Builder(this).setTitle(entry.getName())
         .setItems(actions.toArray(new String[0]), (d, w) -> runnables.get(w).run())
         .setNegativeButton("Отмена", null).show();
   }
 
-  // ============================================================
-  // Отправить файл в чат
-  // ============================================================
-
   private void sendFileToChat(final FileEntry entry) {
     if (!isUiAlive() || entry == null || entry.isDirectory())
       return;
-
-    final File srcFile;
-    if (entry instanceof LocalFileEntry) {
-      srcFile = ((LocalFileEntry) entry).getFile();
-    } else {
-      srcFile = new File(entry.getPath());
-    }
-
+    final File srcFile = (entry instanceof LocalFileEntry) ? ((LocalFileEntry) entry).getFile()
+        : new File(entry.getPath());
     if (!srcFile.exists() || !srcFile.isFile()) {
       toast("Файл недоступен: " + entry.getName());
       return;
     }
-
     if (srcFile.length() > MessageCommands.MAX_ATTACHMENT_BYTES) {
-      toast("Файл слишком большой (" + AttachmentInfo.formatSize(srcFile.length()) + " > "
-          + AttachmentInfo.formatSize(MessageCommands.MAX_ATTACHMENT_BYTES) + ")");
+      toast("Файл слишком большой");
       return;
     }
-
-    toast("Загрузка списка чатов...");
     chatExecutor.execute(() -> {
       List<Conversation> conversations;
       try {
-        ConversationRepository convRepo = new ConversationRepository(this);
-        conversations = convRepo.getAll();
+        conversations = new ConversationRepository(this).getAll();
       } catch (Exception e) {
-        log.logError("sendFileToChat: getAll", e);
         runOnUiThread(() -> toast("Ошибка загрузки чатов: " + e.getMessage()));
         return;
       }
-
       final List<Conversation> finalConvs = conversations;
       runOnUiThread(() -> {
         if (!isUiAlive())
           return;
-
         if (finalConvs.isEmpty()) {
           new AlertDialog.Builder(this).setTitle("Нет чатов")
-              .setMessage(
-                  "Сначала создайте чат в мессенджере:\n" + "главный экран → 💬 Сообщения → «+».")
-              .setPositiveButton("OK", null).show();
+              .setMessage("Сначала создайте чат в мессенджере.").setPositiveButton("OK", null)
+              .show();
           return;
         }
-
         String[] names = new String[finalConvs.size()];
-        for (int i = 0; i < finalConvs.size(); i++) {
-          Conversation c = finalConvs.get(i);
-          String title = c.getDisplayTitle();
-          String typeLabel;
-          switch (c.getType()) {
-            case GROUP:
-              typeLabel = "👥";
-              break;
-            case CALL:
-              typeLabel = "☎";
-              break;
-            default:
-              typeLabel = "👤";
-              break;
-          }
-          names[i] = typeLabel + " " + title;
-        }
-
+        for (int i = 0; i < finalConvs.size(); i++)
+          names[i] = finalConvs.get(i).getDisplayTitle();
         new AlertDialog.Builder(this).setTitle("Отправить «" + entry.getName() + "» в чат")
-            .setItems(names, (d, w) -> {
-              Conversation chosen = finalConvs.get(w);
-              doSendFileToConversation(srcFile, chosen);
-            }).setNegativeButton("Отмена", null).show();
+            .setItems(names, (d, w) -> doSendFileToConversation(srcFile, finalConvs.get(w)))
+            .setNegativeButton("Отмена", null).show();
       });
     });
   }
 
   private void doSendFileToConversation(File srcFile, Conversation conversation) {
-    // ★ ИСПРАВЛЕНО (шаг 17.2): MessageCommands.sendFile синхронно копирует
-    // файл в AttachmentStorage.saveFromFile (до ~200 мс для 10 МБ).
-    // Вызываем из chatExecutor, а не из UI-потока, чтобы не блокировать UI.
     final String conversationId = conversation.getId();
     final String conversationTitle = conversation.getDisplayTitle();
-
     chatExecutor.execute(() -> {
       try {
         AttachmentInfo attachment = AttachmentInfo.fromFile(srcFile);
         String messageId = MessageCommands.sendFile(this, conversationId, attachment);
-
         if (messageId == null) {
-          runOnUiThread(() -> toast("Не удалось отправить (файл слишком большой или пустой?)"));
-          log.warn("sendFile вернул null для " + srcFile + " → " + conversationId);
+          runOnUiThread(() -> toast("Не удалось отправить"));
           return;
         }
-
-        final String msgId = messageId;
-        runOnUiThread(() -> {
-          toast("💬 Отправлено в «" + conversationTitle + "»");
-          log.log("sendFileToChat: msg=" + shortId(msgId) + ", conv=" + shortId(conversationId)
-              + ", file=" + srcFile.getName() + ", size="
-              + AttachmentInfo.formatSize(srcFile.length()));
-        });
-
+        runOnUiThread(() -> toast("💬 Отправлено в «" + conversationTitle + "»"));
       } catch (Exception e) {
-        log.logError("doSendFileToConversation", e);
         runOnUiThread(() -> toast("Ошибка отправки: " + e.getMessage()));
       }
     });
   }
 
   private static String shortId(String id) {
-    if (id == null)
-      return "?";
-    return id.length() > 8 ? id.substring(0, 8) : id;
+    return id == null ? "?" : (id.length() > 8 ? id.substring(0, 8) : id);
   }
-
-  // ============================================================
-  // Буфер обмена
-  // ============================================================
 
   private void doClipboardPut(FileEntry entry, FileClipboard.Op op) {
     FileClipboard.put(entry, op);
-    String word = (op == FileClipboard.Op.COPY) ? "скопирован" : "вырезан";
-    toast("📋 Файл " + word + ": " + entry.getName());
+    toast("📋 Файл " + (op == FileClipboard.Op.COPY ? "скопирован" : "вырезан") + ": "
+        + entry.getName());
     if (listAdapter != null)
       listAdapter.notifyDataSetChanged();
     invalidateOptionsMenu();
@@ -1385,12 +1190,10 @@ public class FileManagerActivity extends BaseActivity {
       toast("Буфер обмена пуст");
       return;
     }
-
     if (targetDirPath == null) {
       toast("Не удалось определить целевую папку");
       return;
     }
-
     final String fTarget = targetDirPath;
     new AlertDialog.Builder(this)
         .setTitle(op == FileClipboard.Op.COPY ? "📋 Копировать сюда?" : "✂ Переместить сюда?")
@@ -1411,7 +1214,6 @@ public class FileManagerActivity extends BaseActivity {
       toast("Источник не выбран");
       return;
     }
-
     String targetDir;
     if (currentSource.isLocal()) {
       if (currentLocalDir == null) {
@@ -1426,7 +1228,6 @@ public class FileManagerActivity extends BaseActivity {
       }
       targetDir = currentRemotePath;
     }
-
     doPaste(targetDir);
   }
 
@@ -1436,17 +1237,14 @@ public class FileManagerActivity extends BaseActivity {
       toast("Буфер пуст");
       return;
     }
-
     synchronized (this) {
       pasteTotal = total;
       pasteCompleted = 0;
       pasteSuccess = 0;
       pasteFailed = 0;
     }
-
     showProgressDialog(op == FileClipboard.Op.COPY ? "Копирование" : "Перемещение", "0 / " + total,
         null);
-
     pasteDoneCallback = () -> {
       if (!isUiAlive())
         return;
@@ -1458,7 +1256,6 @@ public class FileManagerActivity extends BaseActivity {
         listAdapter.notifyDataSetChanged();
       invalidateOptionsMenu();
     };
-
     for (FileEntry src : srcEntries) {
       if (src.isRemote()) {
         if (currentSource != null && currentSource.isRemote() && sameSource(src, currentSource)) {
@@ -1498,44 +1295,40 @@ public class FileManagerActivity extends BaseActivity {
         if (currentSource != null && currentSource.isLocal()) {
           File dstDir = new File(targetDirPath);
           File dstFile = new File(dstDir, srcFile.getName());
-          boolean ok = pasteLocalToLocal(srcFile, dstFile, op == FileClipboard.Op.MOVE);
-          onPasteOneDone(ok);
+          onPasteOneDone(pasteLocalToLocal(srcFile, dstFile, op == FileClipboard.Op.MOVE));
+        } else if (currentTransport != null) {
+          final File fSrc = srcFile;
+          final FileClipboard.Op fOp = op;
+          currentTransport.upload(srcFile, targetDirPath, srcFile.getName(),
+              FileTransport.ConflictPolicy.RENAME, new FileTransport.TransferCallback() {
+                @Override
+                public void onStart(long total) {
+                }
+
+                @Override
+                public void onProgress(long d, long t) {
+                }
+
+                @Override
+                public void onSuccess(File destFile) {
+                  if (fOp == FileClipboard.Op.MOVE)
+                    deleteRecursive(fSrc);
+                  onPasteOneDone(true);
+                }
+
+                @Override
+                public void onError(FileTransportException e) {
+                  onPasteOneDone(false);
+                  log.logError("upload during paste", e);
+                }
+
+                @Override
+                public void onCancelled() {
+                  onPasteOneDone(false);
+                }
+              });
         } else {
-          if (currentTransport != null) {
-            final File fSrc = srcFile;
-            final FileClipboard.Op fOp = op;
-            currentTransport.upload(srcFile, targetDirPath, srcFile.getName(),
-                FileTransport.ConflictPolicy.RENAME, new FileTransport.TransferCallback() {
-                  @Override
-                  public void onStart(long total) {
-                  }
-
-                  @Override
-                  public void onProgress(long d, long t) {
-                  }
-
-                  @Override
-                  public void onSuccess(File destFile) {
-                    if (fOp == FileClipboard.Op.MOVE) {
-                      deleteRecursive(fSrc);
-                    }
-                    onPasteOneDone(true);
-                  }
-
-                  @Override
-                  public void onError(FileTransportException e) {
-                    onPasteOneDone(false);
-                    log.logError("upload during paste", e);
-                  }
-
-                  @Override
-                  public void onCancelled() {
-                    onPasteOneDone(false);
-                  }
-                });
-          } else {
-            onPasteOneDone(false);
-          }
+          onPasteOneDone(false);
         }
       }
     }
@@ -1548,20 +1341,15 @@ public class FileManagerActivity extends BaseActivity {
         pasteSuccess++;
       else
         pasteFailed++;
-
-      if (dialogMessage != null) {
+      if (dialogMessage != null)
         dialogMessage.setText(pasteCompleted + " / " + pasteTotal);
-      }
-
-      if (pasteCompleted >= pasteTotal) {
-        if (pasteDoneCallback != null) {
-          Runnable cb = pasteDoneCallback;
-          pasteDoneCallback = null;
-          runOnUiThread(() -> {
-            if (isUiAlive())
-              cb.run();
-          });
-        }
+      if (pasteCompleted >= pasteTotal && pasteDoneCallback != null) {
+        Runnable cb = pasteDoneCallback;
+        pasteDoneCallback = null;
+        runOnUiThread(() -> {
+          if (isUiAlive())
+            cb.run();
+        });
       }
     }
   }
@@ -1594,9 +1382,8 @@ public class FileManagerActivity extends BaseActivity {
           out.write(buf, 0, r);
         out.flush();
       }
-      if (move) {
+      if (move)
         src.delete();
-      }
       return true;
     } catch (IOException e) {
       log.logError("pasteLocalToLocal", e);
@@ -1609,12 +1396,10 @@ public class FileManagerActivity extends BaseActivity {
       if (!dst.exists() && !dst.mkdirs())
         return false;
       File[] kids = src.listFiles();
-      if (kids != null) {
-        for (File k : kids) {
+      if (kids != null)
+        for (File k : kids)
           if (!copyRecursiveLocal(k, new File(dst, k.getName())))
             return false;
-        }
-      }
       return true;
     }
     try (InputStream in = new BufferedInputStream(new FileInputStream(src));
@@ -1631,32 +1416,19 @@ public class FileManagerActivity extends BaseActivity {
   }
 
   private static boolean sameSource(FileEntry a, FileManagerSource s) {
-    if (a == null || s == null)
-      return false;
-    if (!s.isRemote())
+    if (a == null || s == null || !s.isRemote())
       return false;
     String aSrc = a.getSourceId();
-    if (aSrc == null)
-      return false;
-    if (s.node != null) {
-      return aSrc.equals(s.node.getKey());
-    }
-    return false;
+    return aSrc != null && s.node != null && aSrc.equals(s.node.getKey());
   }
 
   private boolean isAppInternalSource() {
-    if (currentSource == null)
-      return false;
-    if (!currentSource.isLocal())
+    if (currentSource == null || !currentSource.isLocal())
       return false;
     String root = getFilesDir().getAbsolutePath();
     String cur = currentSource.rootPath;
     return cur != null && (cur.equals(root) || cur.startsWith(root + File.separator));
   }
-
-  // ============================================================
-  // Создание папок / файлов
-  // ============================================================
 
   private void askCreateFolder() {
     if (!isUiAlive())
@@ -1665,7 +1437,6 @@ public class FileManagerActivity extends BaseActivity {
     input.setHint("Имя папки");
     input.setInputType(InputType.TYPE_CLASS_TEXT);
     input.setTextColor(0xFFFFFFFF);
-
     new AlertDialog.Builder(this).setTitle("Создать папку").setView(input)
         .setPositiveButton("Создать", (d, w) -> {
           String n = input.getText().toString().trim();
@@ -1695,17 +1466,16 @@ public class FileManagerActivity extends BaseActivity {
       currentTransport.mkdir(currentRemotePath, name, new FileTransport.OpCallback() {
         @Override
         public void onSuccess() {
-          if (!isUiAlive())
-            return;
-          toast("✅ Создано");
-          reloadCurrent();
+          if (isUiAlive()) {
+            toast("✅ Создано");
+            reloadCurrent();
+          }
         }
 
         @Override
         public void onError(FileTransportException e) {
-          if (!isUiAlive())
-            return;
-          toast(humanizeError(e));
+          if (isUiAlive())
+            toast(humanizeError(e));
         }
       });
     }
@@ -1722,14 +1492,12 @@ public class FileManagerActivity extends BaseActivity {
       toast("Папка недоступна");
       return;
     }
-
     EditText input = new EditText(this);
     input.setHint("Имя файла, например: заметка.txt");
     input.setInputType(InputType.TYPE_CLASS_TEXT);
     input.setText("новый документ.txt");
     input.setSelection(0, input.getText().length());
     input.setTextColor(0xFFFFFFFF);
-
     new AlertDialog.Builder(this).setTitle("Создать текстовый документ").setView(input)
         .setPositiveButton("Создать и открыть", (d, w) -> {
           String n = input.getText().toString().trim();
@@ -1744,18 +1512,13 @@ public class FileManagerActivity extends BaseActivity {
   private void doCreateTextFile(String rawName) {
     if (!isUiAlive())
       return;
-
     String name = rawName;
-
     if (name.contains("/") || name.contains("\\")) {
       toast("Имя не должно содержать / или \\");
       return;
     }
-
-    if (!name.contains(".")) {
+    if (!name.contains("."))
       name = name + ".txt";
-    }
-
     File target = new File(currentLocalDir, name);
     if (target.exists()) {
       String base = name;
@@ -1772,29 +1535,20 @@ public class FileManagerActivity extends BaseActivity {
         i++;
       } while (candidate.exists() && i < 1000);
       target = candidate;
-      name = target.getName();
     }
-
     try {
       boolean created = target.createNewFile();
       if (!created && !target.exists()) {
         toast("❌ Не удалось создать файл");
         return;
       }
-      log.log("Создан текстовый документ: " + target.getAbsolutePath());
-
       reloadCurrent();
       MAS_TextEditor.createNew(this, target);
-
     } catch (IOException e) {
       log.logError("doCreateTextFile", e);
       toast("❌ Ошибка: " + e.getMessage());
     }
   }
-
-  // ============================================================
-  // Переименование / удаление
-  // ============================================================
 
   private void askRename(FileEntry entry) {
     if (!isUiAlive())
@@ -1804,7 +1558,6 @@ public class FileManagerActivity extends BaseActivity {
     int dot = entry.getName().lastIndexOf('.');
     input.setSelection(0, dot > 0 ? dot : entry.getName().length());
     input.setTextColor(0xFFFFFFFF);
-
     new AlertDialog.Builder(this).setTitle("Переименовать").setView(input)
         .setPositiveButton("ОК", (d, w) -> {
           String n = input.getText().toString().trim();
@@ -1821,17 +1574,16 @@ public class FileManagerActivity extends BaseActivity {
       currentTransport.rename(entry.getPath(), newName, new FileTransport.OpCallback() {
         @Override
         public void onSuccess() {
-          if (!isUiAlive())
-            return;
-          toast("✅ Переименовано");
-          reloadCurrent();
+          if (isUiAlive()) {
+            toast("✅ Переименовано");
+            reloadCurrent();
+          }
         }
 
         @Override
         public void onError(FileTransportException e) {
-          if (!isUiAlive())
-            return;
-          toast(humanizeError(e));
+          if (isUiAlive())
+            toast(humanizeError(e));
         }
       });
     } else {
@@ -1853,8 +1605,7 @@ public class FileManagerActivity extends BaseActivity {
     if (!isUiAlive())
       return;
     if (entry.isRemote()) {
-      new AlertDialog.Builder(this).setTitle("Удалить на узле?")
-          .setMessage(entry.getName() + "\n\nКорзины на узле нет — файл будет удалён безвозвратно.")
+      new AlertDialog.Builder(this).setTitle("Удалить на узле?").setMessage(entry.getName())
           .setPositiveButton("Удалить", (d, w) -> doDeleteRemote(entry))
           .setNegativeButton("Отмена", null).show();
       return;
@@ -1872,9 +1623,8 @@ public class FileManagerActivity extends BaseActivity {
     if (trashManager.moveToTrash(f)) {
       toast("🗑 В корзине: " + entry.getName());
       reloadCurrent();
-    } else {
+    } else
       toast("❌ Не удалось");
-    }
   }
 
   private void doDeleteLocal(FileEntry entry) {
@@ -1891,17 +1641,16 @@ public class FileManagerActivity extends BaseActivity {
     currentTransport.delete(entry.getPath(), entry.isDirectory(), new FileTransport.OpCallback() {
       @Override
       public void onSuccess() {
-        if (!isUiAlive())
-          return;
-        toast("✅ Удалено");
-        reloadCurrent();
+        if (isUiAlive()) {
+          toast("✅ Удалено");
+          reloadCurrent();
+        }
       }
 
       @Override
       public void onError(FileTransportException e) {
-        if (!isUiAlive())
-          return;
-        toast(humanizeError(e));
+        if (isUiAlive())
+          toast(humanizeError(e));
       }
     });
   }
@@ -1925,65 +1674,6 @@ public class FileManagerActivity extends BaseActivity {
     return f.delete();
   }
 
-  // ============================================================
-  // Перемещение
-  // ============================================================
-
-  private void askMove(FileEntry entry) {
-    if (!isUiAlive())
-      return;
-    EditText input = new EditText(this);
-    input.setHint("Путь папки назначения");
-    input.setTextColor(0xFFFFFFFF);
-
-    new AlertDialog.Builder(this).setTitle("Переместить в…").setView(input)
-        .setPositiveButton("ОК", (d, w) -> {
-          String dst = input.getText().toString().trim();
-          if (TextUtils.isEmpty(dst))
-            return;
-          doMove(entry, dst);
-        }).setNegativeButton("Отмена", null).show();
-  }
-
-  private void doMove(FileEntry entry, String dstDirPath) {
-    if (!isUiAlive())
-      return;
-    if (entry.isRemote()) {
-      currentTransport.move(entry.getPath(), dstDirPath, new FileTransport.OpCallback() {
-        @Override
-        public void onSuccess() {
-          if (!isUiAlive())
-            return;
-          toast("✅ Перемещено");
-          reloadCurrent();
-        }
-
-        @Override
-        public void onError(FileTransportException e) {
-          if (!isUiAlive())
-            return;
-          toast(humanizeError(e));
-        }
-      });
-    } else {
-      File src = new File(entry.getPath());
-      File dst = new File(new File(dstDirPath), src.getName());
-      if (dst.exists()) {
-        toast("Уже существует");
-        return;
-      }
-      if (src.renameTo(dst)) {
-        toast("✅ Перемещено");
-        reloadCurrent();
-      } else
-        toast("❌ Ошибка");
-    }
-  }
-
-  // ============================================================
-  // Скачивание / копирование
-  // ============================================================
-
   private void askDownloadRemote(FileEntry entry) {
     if (!isUiAlive())
       return;
@@ -2005,16 +1695,12 @@ public class FileManagerActivity extends BaseActivity {
     if (!isUiAlive())
       return;
     FileTypeHelper.Category cat = FileTypeHelper.getCategoryByFileName(entry.getName());
-    String folder = FileTypeHelper.getCategoryFolder(cat);
-    File dir = new File(getFilesDir(), folder);
+    File dir = new File(getFilesDir(), FileTypeHelper.getCategoryFolder(cat));
     if (!dir.exists())
       dir.mkdirs();
     File dest = new File(dir, entry.getName());
-
     if (dest.exists()) {
-      new AlertDialog.Builder(this).setTitle("Файл существует")
-          .setMessage(
-              "Категория: " + FileTypeHelper.getCategoryDisplayName(cat) + "\nПерезаписать?")
+      new AlertDialog.Builder(this).setTitle("Файл существует").setMessage("Перезаписать?")
           .setPositiveButton("Перезаписать", (d, w) -> doDownload(entry, dest))
           .setNegativeButton("Отмена", null).show();
     } else
@@ -2024,14 +1710,10 @@ public class FileManagerActivity extends BaseActivity {
   private void doDownload(FileEntry entry, File dest) {
     if (!isUiAlive())
       return;
-    showProgressDialog("Скачивание", entry.getName(), new Runnable() {
-      @Override
-      public void run() {
-        if (currentTransport != null)
-          currentTransport.cancel();
-      }
+    showProgressDialog("Скачивание", entry.getName(), () -> {
+      if (currentTransport != null)
+        currentTransport.cancel();
     });
-
     currentTransport.download(entry.getPath(), dest, new FileTransport.TransferCallback() {
       @Override
       public void onStart(long total) {
@@ -2039,141 +1721,36 @@ public class FileManagerActivity extends BaseActivity {
 
       @Override
       public void onProgress(long done, long total) {
-        if (!isUiAlive())
-          return;
-        updateProgressDialog(done, total);
+        if (isUiAlive())
+          updateProgressDialog(done, total);
       }
 
       @Override
       public void onSuccess(File destFile) {
-        if (!isUiAlive())
-          return;
-        dismissProgressDialog();
-        toast("✅ Скачано: " + destFile.getName());
-        if (isAppInternalSource())
-          reloadCurrent();
+        if (isUiAlive()) {
+          dismissProgressDialog();
+          toast("✅ Скачано: " + destFile.getName());
+          if (isAppInternalSource())
+            reloadCurrent();
+        }
       }
 
       @Override
       public void onError(FileTransportException e) {
-        if (!isUiAlive())
-          return;
-        dismissProgressDialog();
-        toast(humanizeError(e));
+        if (isUiAlive()) {
+          dismissProgressDialog();
+          toast(humanizeError(e));
+        }
       }
 
       @Override
       public void onCancelled() {
-        if (!isUiAlive())
-          return;
-        dismissProgressDialog();
-        toast("Отменено");
+        if (isUiAlive()) {
+          dismissProgressDialog();
+          toast("Отменено");
+        }
       }
     });
-  }
-
-  private void askCopyToApp(FileEntry entry) {
-    if (!isUiAlive())
-      return;
-    File src = new File(entry.getPath());
-    if (!src.exists() || !src.isFile()) {
-      toast("Не файл");
-      return;
-    }
-    FileTypeHelper.Category cat = FileTypeHelper.getCategoryByFileName(src.getName());
-    File dir = new File(getFilesDir(), FileTypeHelper.getCategoryFolder(cat));
-    if (!dir.exists())
-      dir.mkdirs();
-    File dst = new File(dir, src.getName());
-    if (dst.exists()) {
-      new AlertDialog.Builder(this).setTitle("Файл уже есть").setMessage("Перезаписать?")
-          .setPositiveButton("Перезаписать", (d, w) -> copyLocalFile(src, dst, true))
-          .setNegativeButton("Отмена", null).show();
-    } else
-      copyLocalFile(src, dst, false);
-  }
-
-  private void askCopyToExternal(FileEntry entry) {
-    if (!isUiAlive())
-      return;
-    File src = new File(entry.getPath());
-    if (!src.exists() || !src.isFile()) {
-      toast("Не файл");
-      return;
-    }
-    File downloads = getExternalMealseDir();
-    if (downloads == null) {
-      toast("Внешнее хранилище недоступно");
-      return;
-    }
-    File dst = new File(downloads, src.getName());
-    if (dst.exists()) {
-      new AlertDialog.Builder(this).setTitle("Файл уже есть").setMessage("Перезаписать?")
-          .setPositiveButton("Перезаписать", (d, w) -> copyLocalFile(src, dst, true))
-          .setNegativeButton("Отмена", null).show();
-    } else
-      copyLocalFile(src, dst, false);
-  }
-
-  private void copyLocalFile(File src, File dst, boolean overwrite) {
-    if (!isUiAlive())
-      return;
-    showProgressDialog("Копирование", src.getName(), null);
-
-    new Thread(() -> {
-      InputStream in = null;
-      OutputStream out = null;
-      try {
-        if (overwrite && dst.exists())
-          dst.delete();
-        File parent = dst.getParentFile();
-        if (parent != null && !parent.exists())
-          parent.mkdirs();
-
-        long total = src.length();
-        long done = 0;
-        in = new BufferedInputStream(new FileInputStream(src), 64 * 1024);
-        out = new BufferedOutputStream(new FileOutputStream(dst), 64 * 1024);
-
-        byte[] buf = new byte[64 * 1024];
-        int r;
-        long lastReport = 0;
-        while ((r = in.read(buf)) != -1) {
-          out.write(buf, 0, r);
-          done += r;
-          long now = System.currentTimeMillis();
-          if (now - lastReport > 100 && total > 0) {
-            final long fdone = done, ftotal = total;
-            runOnUiThread(() -> {
-              if (isUiAlive())
-                updateProgressDialog(fdone, ftotal);
-            });
-            lastReport = now;
-          }
-        }
-        out.flush();
-
-        final File fdst = dst;
-        runOnUiThread(() -> {
-          if (!isUiAlive())
-            return;
-          dismissProgressDialog();
-          toast("✅ Скопировано: " + fdst.getName());
-          reloadCurrent();
-        });
-      } catch (IOException e) {
-        log.logError("copyLocalFile", e);
-        runOnUiThread(() -> {
-          if (!isUiAlive())
-            return;
-          dismissProgressDialog();
-          toast("❌ Ошибка: " + e.getMessage());
-        });
-      } finally {
-        closeQuietly(in);
-        closeQuietly(out);
-      }
-    }, "FileManagerCopy").start();
   }
 
   private File getExternalMealseDir() {
@@ -2186,10 +1763,6 @@ public class FileManagerActivity extends BaseActivity {
     return mealse;
   }
 
-  // ============================================================
-  // Загрузка на узел
-  // ============================================================
-
   private void askUploadToNode(FileEntry entry) {
     if (!isUiAlive())
       return;
@@ -2201,14 +1774,11 @@ public class FileManagerActivity extends BaseActivity {
       toast("Нет подключённых узлов");
       return;
     }
-
     String[] names = new String[remotes.size()];
     for (int i = 0; i < remotes.size(); i++)
       names[i] = remotes.get(i).displayName;
-
     new AlertDialog.Builder(this).setTitle("Загрузить на узел").setItems(names, (d, w) -> {
-      FileManagerSource target = remotes.get(w);
-      doUploadToRemote(entry, target, "/" + APP_SUBDIR_DEFAULT);
+      doUploadToRemote(entry, remotes.get(w), "/" + APP_SUBDIR_DEFAULT);
     }).setNegativeButton("Отмена", null).show();
   }
 
@@ -2231,9 +1801,7 @@ public class FileManagerActivity extends BaseActivity {
     try {
       FileTransport t = transportFactory.forNode(target.node);
       File src = new File(localFile.getPath());
-
       showProgressDialog("Загрузка", src.getName() + " → " + target.displayName, null);
-
       t.upload(src, remoteDir, src.getName(), FileTransport.ConflictPolicy.RENAME,
           new FileTransport.TransferCallback() {
             @Override
@@ -2242,46 +1810,39 @@ public class FileManagerActivity extends BaseActivity {
 
             @Override
             public void onProgress(long done, long total) {
-              if (!isUiAlive())
-                return;
-              updateProgressDialog(done, total);
+              if (isUiAlive())
+                updateProgressDialog(done, total);
             }
 
             @Override
             public void onSuccess(File destFile) {
-              if (!isUiAlive())
-                return;
-              dismissProgressDialog();
-              toast("✅ Загружено на " + target.displayName);
-              if (currentSource != null && currentSource.equals(target))
-                reloadCurrent();
+              if (isUiAlive()) {
+                dismissProgressDialog();
+                toast("✅ Загружено на " + target.displayName);
+                if (currentSource != null && currentSource.equals(target))
+                  reloadCurrent();
+              }
             }
 
             @Override
             public void onError(FileTransportException e) {
-              if (!isUiAlive())
-                return;
-              dismissProgressDialog();
-              toast(humanizeError(e));
+              if (isUiAlive()) {
+                dismissProgressDialog();
+                toast(humanizeError(e));
+              }
             }
 
             @Override
             public void onCancelled() {
-              if (!isUiAlive())
-                return;
-              dismissProgressDialog();
+              if (isUiAlive())
+                dismissProgressDialog();
             }
           });
     } catch (FileTransportException e) {
-      if (!isUiAlive())
-        return;
-      toast(humanizeError(e));
+      if (isUiAlive())
+        toast(humanizeError(e));
     }
   }
-
-  // ============================================================
-  // Открытие / шаринг
-  // ============================================================
 
   private void openLocal(FileEntry entry) {
     if (!isUiAlive())
@@ -2307,9 +1868,7 @@ public class FileManagerActivity extends BaseActivity {
     if (!cacheDir.exists())
       cacheDir.mkdirs();
     File dest = new File(cacheDir, entry.getName());
-
     showProgressDialog("Подготовка", entry.getName(), null);
-
     currentTransport.download(entry.getPath(), dest, new FileTransport.TransferCallback() {
       @Override
       public void onStart(long total) {
@@ -2317,9 +1876,8 @@ public class FileManagerActivity extends BaseActivity {
 
       @Override
       public void onProgress(long done, long total) {
-        if (!isUiAlive())
-          return;
-        updateProgressDialog(done, total);
+        if (isUiAlive())
+          updateProgressDialog(done, total);
       }
 
       @Override
@@ -2343,17 +1901,16 @@ public class FileManagerActivity extends BaseActivity {
 
       @Override
       public void onError(FileTransportException e) {
-        if (!isUiAlive())
-          return;
-        dismissProgressDialog();
-        toast(humanizeError(e));
+        if (isUiAlive()) {
+          dismissProgressDialog();
+          toast(humanizeError(e));
+        }
       }
 
       @Override
       public void onCancelled() {
-        if (!isUiAlive())
-          return;
-        dismissProgressDialog();
+        if (isUiAlive())
+          dismissProgressDialog();
       }
     });
   }
@@ -2362,7 +1919,6 @@ public class FileManagerActivity extends BaseActivity {
     if (file == null || !file.exists())
       return false;
     String lower = file.getName().toLowerCase();
-
     if ((mime != null && mime.startsWith("image/")) || lower.endsWith(".jpg")
         || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".gif")
         || lower.endsWith(".webp") || lower.endsWith(".bmp")) {
@@ -2371,7 +1927,7 @@ public class FileManagerActivity extends BaseActivity {
       File parent = file.getParentFile();
       if (parent != null && parent.isDirectory()) {
         File[] children = parent.listFiles();
-        if (children != null) {
+        if (children != null)
           for (File c : children) {
             if (!c.isFile())
               continue;
@@ -2383,14 +1939,12 @@ public class FileManagerActivity extends BaseActivity {
               images.add(c.getAbsolutePath());
             }
           }
-        }
       }
       if (images.isEmpty())
         images.add(file.getAbsolutePath());
       ImagePreviewActivity.start(this, images, startPos);
       return true;
     }
-
     if ((mime != null && mime.startsWith("video/")) || lower.endsWith(".mp4")
         || lower.endsWith(".mkv") || lower.endsWith(".avi") || lower.endsWith(".mov")
         || lower.endsWith(".webm") || lower.endsWith(".3gp") || lower.endsWith(".m4v")) {
@@ -2399,7 +1953,7 @@ public class FileManagerActivity extends BaseActivity {
       File parent = file.getParentFile();
       if (parent != null && parent.isDirectory()) {
         File[] children = parent.listFiles();
-        if (children != null) {
+        if (children != null)
           for (File c : children) {
             if (!c.isFile())
               continue;
@@ -2411,14 +1965,12 @@ public class FileManagerActivity extends BaseActivity {
               videos.add(c.getAbsolutePath());
             }
           }
-        }
       }
       if (videos.isEmpty())
         videos.add(file.getAbsolutePath());
       MAS_VideoPlayerActivity.start(this, videos, startPos);
       return true;
     }
-
     if ((mime != null && (mime.startsWith("text/") || mime.equals("application/json")
         || mime.equals("application/xml"))) || lower.endsWith(".txt") || lower.endsWith(".json")
         || lower.endsWith(".xml") || lower.endsWith(".md") || lower.endsWith(".log")
@@ -2445,54 +1997,50 @@ public class FileManagerActivity extends BaseActivity {
     }
   }
 
-  // ============================================================
-  // Multi-select
-  // ============================================================
-
   private void startMultiSelect(int position) {
     if (!isUiAlive())
       return;
     FileEntry first = listAdapter.getItem(position);
     listAdapter.setMultiSelectMode(true);
     listAdapter.setSelection(first.getPath(), true);
-    if (actionMode == null)
-      actionMode = startActionMode(new MultiActionMode());
+    if (actionMode == null) {
+      multiCallback = new MultiActionMode();
+      actionMode = startActionMode(multiCallback);
+    }
     updateActionModeTitle();
+    refreshMenuVisibility();
   }
 
   private void updateActionModeTitle() {
     if (!isUiAlive())
       return;
-    if (actionMode != null && listAdapter != null)
+    if (actionMode != null && listAdapter != null) {
       actionMode.setTitle("Выбрано: " + listAdapter.getSelectedCount());
+      actionMode.invalidate();
+    }
   }
 
   private class MultiActionMode implements ActionMode.Callback {
     @Override
     public boolean onCreateActionMode(ActionMode mode, Menu menu) {
-      mode.getMenuInflater().inflate(R.menu.menu_file_manager_multi, menu);
       return true;
     }
 
     @Override
     public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
-      // ★ НОВОЕ: в pick-mode показываем ТОЛЬКО «✓ Выбрать» и «🗜 В ZIP»,
-      // все операции с файлами (copy/move/delete/download/compress/paste)
-      // скрываем — пользователь выбирает, а не управляет.
-      final boolean pick = pickMode;
-
-      setVisible(menu, R.id.fm_multi_copy, !pick);
-      setVisible(menu, R.id.fm_multi_move, !pick);
-      setVisible(menu, R.id.fm_multi_delete, !pick);
-      setVisible(menu, R.id.fm_multi_download,
-          !pick && currentSource != null && currentSource.isRemote());
-      setVisible(menu, R.id.fm_multi_compress,
-          !pick && currentSource != null && currentSource.isLocal());
-      setVisible(menu, R.id.fm_multi_paste, !pick && !FileClipboard.isEmpty());
-      setVisible(menu, R.id.fm_multi_select_all, !pick); // ★ в pick-mode «Выбрать всё» не нужно
-      setVisible(menu, R.id.fm_multi_pick_done, pick);
-      setVisible(menu, R.id.fm_multi_pick_zip, pick);
+      prepareMultiMenu(menu);
       return true;
+    }
+
+    @Override
+    public void onDestroyActionMode(ActionMode mode) {
+      if (listAdapter != null) {
+        listAdapter.setMultiSelectMode(false);
+        listAdapter.clearSelection();
+      }
+      actionMode = null;
+      multiCallback = null;
+      refreshMenuVisibility();
     }
 
     @Override
@@ -2500,19 +2048,27 @@ public class FileManagerActivity extends BaseActivity {
       if (!isUiAlive())
         return false;
       int id = item.getItemId();
-
-      // ★ НОВОЕ (pick-mode): подтвердить выбор и вернуть пути в чат.
       if (id == R.id.fm_multi_pick_done) {
         pickReturnSelection(false);
         mode.finish();
         return true;
       }
-      // ★ НОВОЕ (pick-mode): собрать выбранное в ОДИН zip и вернуть его в чат.
       if (id == R.id.fm_multi_pick_zip) {
         pickReturnSelection(true);
         return true;
       }
-
+      if (id == R.id.fm_multi_properties) {
+        File f = singleSelectedLocal();
+        if (f != null)
+          showProperties(f);
+        return true;
+      }
+      if (id == R.id.fm_multi_rename) {
+        File f = singleSelectedLocal();
+        if (f != null)
+          askRenameFile(f);
+        return true;
+      }
       if (id == R.id.fm_multi_select_all) {
         listAdapter.selectAll();
         updateActionModeTitle();
@@ -2548,13 +2104,10 @@ public class FileManagerActivity extends BaseActivity {
       }
       if (id == R.id.fm_multi_paste) {
         String target = null;
-        if (currentSource != null) {
-          if (currentSource.isLocal()) {
-            target = currentLocalDir != null ? currentLocalDir.getAbsolutePath() : null;
-          } else {
-            target = currentRemotePath;
-          }
-        }
+        if (currentSource != null)
+          target = currentSource.isLocal()
+              ? (currentLocalDir != null ? currentLocalDir.getAbsolutePath() : null)
+              : currentRemotePath;
         if (target == null) {
           toast("Не удалось определить целевую папку");
           return true;
@@ -2563,11 +2116,6 @@ public class FileManagerActivity extends BaseActivity {
         mode.finish();
         return true;
       }
-      // ★ НОВОЕ: сжатие выбранных файлов/папок в .zip.
-      // ★ НОВОЕ: сжатие выбранных файлов/папок в .zip.
-      // Метод askCompressSelected() объявлен в FileManagerActivity
-      // (вне MultiActionMode), поэтому вызов без квалификации корректен —
-      // Java ищет метод в enclosing-классе (FileManagerActivity).
       if (id == R.id.fm_multi_compress) {
         askCompressSelected();
         return true;
@@ -2577,23 +2125,6 @@ public class FileManagerActivity extends BaseActivity {
         return true;
       }
       return false;
-    }
-
-    /**
-     * ★ НОВОЕ: сжатие выбранных файлов/папок в отдельные .zip.
-     *
-     * Логика: 1. Проверка: только локальный источник (для удалённых — не поддерживается). 2. Собираем выбранные LocalFileEntry → File. 3. outDir = currentLocalDir (текущая папка). 4. Вызываем ZipCompressor.showNameDialogAndCompress(...) — диалог редактирования имён + фоновое сжатие с прогрессом/отменой. 5. По завершении — закрываем ActionMode и перезагружаем список.
-     *
-     * Прогресс-диалог/toast/runOnUiThread переиспользуются через Ui-адаптер на существующих методах FileManagerActivity — без дублирования.
-     */
-
-    @Override
-    public void onDestroyActionMode(ActionMode mode) {
-      if (listAdapter != null) {
-        listAdapter.setMultiSelectMode(false);
-        listAdapter.clearSelection();
-      }
-      actionMode = null;
     }
   }
 
@@ -2605,22 +2136,8 @@ public class FileManagerActivity extends BaseActivity {
       toast("Не выбрано");
       return;
     }
-    boolean hasRemote = false, hasLocal = false;
-    for (FileEntry e : selected) {
-      if (e.isRemote())
-        hasRemote = true;
-      else
-        hasLocal = true;
-    }
-    StringBuilder msg = new StringBuilder();
-    msg.append("Файлов/папок: ").append(selected.size()).append("\n\n");
-    if (hasLocal)
-      msg.append("• Локальные → в корзину\n");
-    if (hasRemote)
-      msg.append("• Удалённые → удалить навсегда");
-
-    new AlertDialog.Builder(this).setTitle("Удалить выбранные?").setMessage(msg.toString())
-        .setPositiveButton("Удалить", (d, w) -> {
+    new AlertDialog.Builder(this).setTitle("Удалить выбранные?")
+        .setMessage("Файлов/папок: " + selected.size()).setPositiveButton("Удалить", (d, w) -> {
           for (FileEntry e : selected)
             doDelete(e);
           if (actionMode != null)
@@ -2658,15 +2175,6 @@ public class FileManagerActivity extends BaseActivity {
       toast("Запущено скачивание: " + n);
   }
 
-  /**
-   * ★ НОВОЕ: сжатие выбранных файлов/папок в отдельные .zip.
-   *
-   * Логика: 1. Проверка: только локальный источник (для удалённых — не поддерживается). 2. Собираем выбранные LocalFileEntry → File. 3. outDir = currentLocalDir (текущая папка). 4. Вызываем ZipCompressor.showNameDialogAndCompress(...) — диалог редактирования имён + фоновое сжатие с прогрессом/отменой. 5. По завершении — закрываем ActionMode и перезагружаем список.
-   *
-   * Прогресс-диалог/toast/runOnUiThread переиспользуются через Ui-адаптер на существующих методах FileManagerActivity — без дублирования.
-   *
-   * ★ ВАЖНО: метод объявлен в FileManagerActivity (уровень Activity), НЕ в MultiActionMode. Вызывается из MultiActionMode.onActionItemClicked без квалификации (enclosing class = FileManagerActivity).
-   */
   private void askCompressSelected() {
     if (!isUiAlive())
       return;
@@ -2679,26 +2187,19 @@ public class FileManagerActivity extends BaseActivity {
       toast("Не выбрано");
       return;
     }
-
     List<File> files = new ArrayList<>();
-    for (FileEntry e : selected) {
-      if (e instanceof LocalFileEntry) {
+    for (FileEntry e : selected)
+      if (e instanceof LocalFileEntry)
         files.add(((LocalFileEntry) e).getFile());
-      }
-    }
     if (files.isEmpty()) {
       toast("Нет локальных файлов для сжатия");
       return;
     }
-
     File outDir = currentLocalDir;
     if (outDir == null || !outDir.isDirectory()) {
       toast("Папка недоступна");
       return;
     }
-
-    // ★ Адаптер переиспользует существующие прогресс-диалог/toast/runOnUiThread
-    // FileManagerActivity. Никаких новых полей/диалогов не создаём.
     ZipCompressor.Ui ui = new ZipCompressor.Ui() {
       @Override
       public boolean isAlive() {
@@ -2722,10 +2223,6 @@ public class FileManagerActivity extends BaseActivity {
 
       @Override
       public void toast(String m) {
-        // ★ ОБЯЗАТЕЛЬНО FileManagerActivity.this.toast(m):
-        // без квалификации компилятор разрешит в Ui.toast → рекурсия
-        // (StackOverflow) вместо ошибки компиляции. Это единственная
-        // квалификация, которая обязательна всегда — не «упрощайте».
         FileManagerActivity.this.toast(m);
       }
 
@@ -2734,10 +2231,6 @@ public class FileManagerActivity extends BaseActivity {
         runOnUiThread(r);
       }
     };
-
-    // ★ this — FileManagerActivity (метод объявлен в FileManagerActivity,
-    // НЕ в MultiActionMode). FileManagerActivity.this оставлен для явности;
-    // можно заменить на this — оба варианта компилируются.
     ZipCompressor.showNameDialogAndCompress(FileManagerActivity.this, files, outDir, ui, log,
         () -> {
           if (actionMode != null)
@@ -2746,17 +2239,6 @@ public class FileManagerActivity extends BaseActivity {
         });
   }
 
-  // ============================================================
-  // ★ НОВОЕ: pick-mode — мультивыбор файлов и папок
-  // ============================================================
-
-  /**
-   * Возврат выбранного в чат-вызывающий (ChatActivity/CallActivity).
-   *
-   * @param zip true → собрать ОДИН zip через ZipCompressor.compressSingle и вернуть его как единственный «файл»; false → вернуть все выбранные пути как есть (папки — папками).
-   *
-   *            Вызывается из MultiActionMode.onActionItemClicked по «✓ Выбрать» / «🗜 В ZIP». Завершает Activity через setResult(RESULT_OK, ...) + finish().
-   */
   private void pickReturnSelection(boolean zip) {
     if (!isUiAlive())
       return;
@@ -2765,31 +2247,23 @@ public class FileManagerActivity extends BaseActivity {
       toast("Не выбрано");
       return;
     }
-
     final List<File> files = new ArrayList<>();
-    for (FileEntry e : selected) {
-      if (e instanceof LocalFileEntry) {
+    for (FileEntry e : selected)
+      if (e instanceof LocalFileEntry)
         files.add(((LocalFileEntry) e).getFile());
-      }
-    }
     if (files.isEmpty()) {
       toast("Нет локальных файлов для выбора");
       return;
     }
-
     if (!zip) {
       returnPickedPaths(files);
       return;
     }
-
-    // ★ ZIP-режим: собираем ОДИН архив через новый ZipCompressor.compressSingle.
-    // Имя по умолчанию = «archive» (один файл → его имя). sanitize добавит .zip.
     File outDir = new File(getCacheDir(), "pick_zip");
     if (!outDir.exists() && !outDir.mkdirs()) {
       toast("Не удалось создать временную папку");
       return;
     }
-
     ZipCompressor.Ui ui = new ZipCompressor.Ui() {
       @Override
       public boolean isAlive() {
@@ -2813,8 +2287,6 @@ public class FileManagerActivity extends BaseActivity {
 
       @Override
       public void toast(String m) {
-        // ★ Обязательна квалификация FileManagerActivity.this.toast —
-        // иначе компилятор разрешит в Ui.toast → рекурсия.
         FileManagerActivity.this.toast(m);
       }
 
@@ -2823,10 +2295,9 @@ public class FileManagerActivity extends BaseActivity {
         runOnUiThread(r);
       }
     };
-
     ZipCompressor.showSingleZipDialogAndCompress(FileManagerActivity.this, files, outDir, ui, log,
         zipFile -> {
-          java.util.ArrayList<File> one = new java.util.ArrayList<>();
+          ArrayList<File> one = new ArrayList<>();
           one.add(zipFile);
           returnPickedPaths(one);
           if (actionMode != null)
@@ -2834,9 +2305,6 @@ public class FileManagerActivity extends BaseActivity {
         });
   }
 
-  /**
-   * Возвращает пути в чат-вызывающий. Для обратной совместимости с одиночным pick-mode заполняет и старые extras (PATH/NAME/MIME/SIZE/IS_FOLDER) для первого элемента — старые ветки ChatActivity/CallActivity их ещё читают.
-   */
   private void returnPickedPaths(List<File> files) {
     try {
       Intent r = new Intent();
@@ -2844,16 +2312,13 @@ public class FileManagerActivity extends BaseActivity {
       for (File f : files)
         paths.add(f.getAbsolutePath());
       r.putStringArrayListExtra(EXTRA_PICKED_PATHS, paths);
-
       File first = files.get(0);
       r.putExtra(EXTRA_PICKED_PATH, first.getAbsolutePath());
       r.putExtra(EXTRA_PICKED_NAME, first.getName());
       r.putExtra(EXTRA_PICKED_IS_FOLDER, first.isDirectory());
       r.putExtra(EXTRA_PICKED_SIZE, first.length());
-      // ★ Обратная совместимость: старые ветки читают EXTRA_PICKED_MIME.
       r.putExtra(EXTRA_PICKED_MIME, first.isDirectory() ? "resource/folder"
           : AttachmentInfo.guessMimeByName(first.getName()));
-
       setResult(RESULT_OK, r);
       finish();
     } catch (Exception e) {
@@ -2862,26 +2327,76 @@ public class FileManagerActivity extends BaseActivity {
     }
   }
 
-  /** ★ Хелпер видимости пунктов меню (если ещё не объявлен рядом с onPrepareOptionsMenu — уже есть). */
-  // private void setVisible(Menu menu, int itemId, boolean visible) { ... }
-  // (уже существует в файле — использовать его)
-
-  // ============================================================
-  // Поиск
-  // ============================================================
-
   private void askSearch() {
     if (!isUiAlive())
       return;
+    vaultSearchMode = false;
     EditText input = new EditText(this);
     input.setHint("Что искать?");
     input.setTextColor(0xFFFFFFFF);
+    input.addTextChangedListener(new android.text.TextWatcher() {
+      @Override
+      public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+      }
 
+      @Override
+      public void afterTextChanged(android.text.Editable s) {
+      }
+
+      @Override
+      public void onTextChanged(CharSequence s, int a, int b, int c) {
+        if (!vaultSearchMode && "пароль".equalsIgnoreCase(s.toString().trim())) {
+          vaultSearchMode = true;
+          input.setText("");
+          input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+          input.setHint(VaultManager.hasPassword(FileManagerActivity.this) ? "Введите пароль"
+              : "Придумайте пароль");
+        }
+      }
+    });
     new AlertDialog.Builder(this).setTitle("Поиск").setView(input)
-        .setPositiveButton("Найти", (d, w) -> {
+        .setPositiveButton("OK", (d, w) -> {
           String q = input.getText().toString().trim();
+          if (vaultSearchMode) {
+            handleVaultPassword(q);
+            return;
+          }
           if (!TextUtils.isEmpty(q))
             doSearch(q);
+        }).setNegativeButton("Отмена", null).show();
+  }
+
+  private void handleVaultPassword(String pw) {
+    if (pw.isEmpty()) {
+      vaultSearchMode = false;
+      return;
+    }
+    if (!VaultManager.hasPassword(this)) {
+      VaultManager.set(this, pw);
+      openVault();
+    } else if (VaultManager.check(this, pw))
+      openVault();
+    else
+      vaultSearchMode = false;
+  }
+
+  private void openVault() {
+    currentLocalDir = VaultManager.vaultDir(this);
+    loadLocal(currentLocalDir);
+  }
+
+  private boolean isInVault() {
+    return currentLocalDir != null && currentLocalDir.equals(VaultManager.vaultDir(this));
+  }
+
+  private void askVaultPassword() {
+    EditText input = new EditText(this);
+    input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    new AlertDialog.Builder(this).setTitle("Новый пароль Aliwir").setView(input)
+        .setPositiveButton("OK", (d, w) -> {
+          String pw = input.getText().toString().trim();
+          if (!pw.isEmpty())
+            VaultManager.set(this, pw);
         }).setNegativeButton("Отмена", null).show();
   }
 
@@ -2902,24 +2417,22 @@ public class FileManagerActivity extends BaseActivity {
       currentTransport.search(currentRemotePath, query, new FileTransport.ListCallback() {
         @Override
         public void onResult(String path, List<FileEntry> entries) {
-          if (!isUiAlive())
-            return;
-          if (requestTransport != currentTransport || requestSource != currentSource)
+          if (!isUiAlive() || requestTransport != currentTransport
+              || requestSource != currentSource)
             return;
           showLoading(false);
           if (entries == null)
             entries = new ArrayList<>();
           sortEntries(entries);
           listAdapter.replaceAll(entries);
-          updatePathView("🔍 " + query + " (" + entries.size() + ")");
+          updatePathView(path);
           updateEmptyView(entries.isEmpty());
         }
 
         @Override
         public void onError(FileTransportException e) {
-          if (!isUiAlive())
-            return;
-          if (requestTransport != currentTransport || requestSource != currentSource)
+          if (!isUiAlive() || requestTransport != currentTransport
+              || requestSource != currentSource)
             return;
           showLoading(false);
           toast(humanizeError(e));
@@ -2928,7 +2441,7 @@ public class FileManagerActivity extends BaseActivity {
     }
   }
 
-  private static void searchRecursive(File root, String q, List<FileEntry> out, int limit) {
+  private void searchRecursive(File root, String q, List<FileEntry> out, int limit) {
     if (out.size() >= limit || root == null)
       return;
     File[] kids = root.listFiles();
@@ -2937,6 +2450,8 @@ public class FileManagerActivity extends BaseActivity {
     for (File f : kids) {
       if (out.size() >= limit)
         return;
+      if (VaultManager.isVaultRoot(this, f))
+        continue;
       if (f.getName().toLowerCase().contains(q))
         out.add(new LocalFileEntry(f));
       if (f.isDirectory())
@@ -2944,9 +2459,223 @@ public class FileManagerActivity extends BaseActivity {
     }
   }
 
+  private File singleSelectedLocal() {
+    if (listAdapter == null || listAdapter.getSelectedCount() != 1)
+      return null;
+    List<FileEntry> sel = listAdapter.getSelectedEntries();
+    if (sel.isEmpty() || !(sel.get(0) instanceof LocalFileEntry))
+      return null;
+    return ((LocalFileEntry) sel.get(0)).getFile();
+  }
+
   // ============================================================
-  // onActivityResult
+  // Свойства: фоновый подсчёт с прогрессом
   // ============================================================
+
+  private void showProperties(final File f) {
+    if (!isUiAlive() || f == null)
+      return;
+    cancelPropertiesTask(); // отменяем предыдущий расчёт, если был
+
+    propsCancelled = false;
+
+    // Заставку показываем ТОЛЬКО если расчёт не успел за 5 секунд
+    propsShowRunnable = () -> {
+      if (!isUiAlive() || propsCancelled)
+        return;
+      showCircleProgressDialog();
+    };
+    propsHandler.postDelayed(propsShowRunnable, PROPS_SHOW_DELAY_MS);
+
+    propsThread = new Thread(() -> {
+      long size = 0;
+      int files = 0, dirs = 0;
+      try {
+        if (f.isDirectory()) {
+          publishPropsLabel("Подготовка…");
+          final int total = countEntries(f, 0); // 1) сколько всего элементов
+          if (!propsCancelled) {
+            publishPropsLabel("Подсчёт размера…");
+            long[] r = measureWithProgress(f, total); // 2) размер + прогресс
+            size = r[0];
+            files = (int) r[1];
+            dirs = (int) r[2];
+          }
+        } else {
+          size = f.length();
+        }
+      } catch (Throwable t) {
+        log.logError("showProperties", t);
+      }
+      final long fSize = size;
+      final int fFiles = files, fDirs = dirs;
+      runOnUiThread(() -> finishProperties(f, fSize, fFiles, fDirs));
+    }, "FmProperties");
+    propsThread.start();
+  }
+
+  private int countEntries(File dir, int depth) {
+    if (propsCancelled || depth > PROPS_MAX_DEPTH)
+      return 0;
+    File[] kids = dir.listFiles();
+    if (kids == null)
+      return 0;
+    int n = 0;
+    for (File k : kids) {
+      if (propsCancelled)
+        return n;
+      n++;
+      if (k.isDirectory())
+        n += countEntries(k, depth + 1);
+    }
+    return n;
+  }
+
+  private long[] measureWithProgress(File dir, int total) {
+    final long[] acc = new long[] { 0, 0, 0 }; // size, files, dirs
+    final int[] processed = new int[] { 0 };
+    final long[] lastPub = new long[] { 0 };
+    measureRec(dir, acc, processed, total, lastPub, 0);
+    return acc;
+  }
+
+  private void measureRec(File dir, long[] acc, int[] processed, int total, long[] lastPub,
+      int depth) {
+    if (propsCancelled || depth > PROPS_MAX_DEPTH)
+      return;
+    File[] kids = dir.listFiles();
+    if (kids == null)
+      return;
+    for (File k : kids) {
+      if (propsCancelled)
+        return;
+      if (k.isDirectory()) {
+        acc[2]++;
+        measureRec(k, acc, processed, total, lastPub, depth + 1);
+      } else {
+        acc[1]++;
+        acc[0] += k.length();
+      }
+      processed[0]++;
+      publishPropsProgress(processed[0], total, lastPub);
+    }
+  }
+
+  private void publishPropsProgress(int processed, int total, long[] lastPub) {
+    long now = System.currentTimeMillis();
+    if (now - lastPub[0] < 100)
+      return; // не чаще 10 раз в секунду
+    lastPub[0] = now;
+    final int pct = total > 0 ? (int) Math.min(99, processed * 100L / total) : 0;
+    final String sub = processed + " / " + total;
+    runOnUiThread(() -> {
+      if (!isUiAlive())
+        return;
+      if (circleProgressView != null)
+        circleProgressView.setPercent(pct);
+      if (circleProgressSub != null)
+        circleProgressSub.setText(sub);
+    });
+  }
+
+  private void publishPropsLabel(final String label) {
+    runOnUiThread(() -> {
+      if (!isUiAlive())
+        return;
+      View v = findViewById(R.id.cp_label);
+      if (v instanceof TextView)
+        ((TextView) v).setText(label);
+    });
+  }
+
+  private void showCircleProgressDialog() {
+    if (!isUiAlive())
+      return;
+    View v = LayoutInflater.from(this).inflate(R.layout.dialog_circle_progress, null);
+    circleProgressView = v.findViewById(R.id.cp_circle);
+    circleProgressSub = v.findViewById(R.id.cp_sub);
+    circleProgressView.setPercent(0);
+    circleProgressDialog = new AlertDialog.Builder(this).setView(v).setCancelable(false)
+        .setNegativeButton("Отмена", (d, w) -> cancelPropertiesTask()).create();
+    circleProgressDialog.show();
+  }
+
+  private void dismissCircleProgressDialog() {
+    if (circleProgressDialog != null && circleProgressDialog.isShowing()) {
+      circleProgressDialog.dismiss();
+    }
+    circleProgressDialog = null;
+    circleProgressView = null;
+    circleProgressSub = null;
+  }
+
+  private void cancelPropertiesTask() {
+    propsCancelled = true;
+    if (propsShowRunnable != null) {
+      propsHandler.removeCallbacks(propsShowRunnable);
+      propsShowRunnable = null;
+    }
+    if (propsThread != null) {
+      propsThread.interrupt();
+      propsThread = null;
+    }
+    dismissCircleProgressDialog();
+  }
+
+  private void finishProperties(File f, long size, int files, int dirs) {
+    if (propsShowRunnable != null) {
+      propsHandler.removeCallbacks(propsShowRunnable);
+      propsShowRunnable = null;
+    }
+    dismissCircleProgressDialog();
+    if (propsCancelled || !isUiAlive())
+      return; // отменено — ничего не показываем
+
+    String info = "📄 " + f.getName() + "\n📁 " + f.getAbsolutePath() + "\n💾 "
+        + AttachmentInfo.formatSize(size)
+        + (f.isDirectory() ? "\n📂 Подпапок: " + dirs + "\n📄 Файлов: " + files : "") + "\n📅 "
+        + new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.getDefault())
+            .format(new java.util.Date(f.lastModified()));
+    new AlertDialog.Builder(this).setTitle("Свойства").setMessage(info)
+        .setPositiveButton("OK", null).show();
+  }
+
+  private long[] measure(File dir) {
+    long size = 0, files = 0, dirs = 0;
+    File[] kids = dir.listFiles();
+    if (kids != null)
+      for (File k : kids) {
+        if (k.isDirectory()) {
+          dirs++;
+          long[] r = measure(k);
+          size += r[0];
+          files += r[1];
+          dirs += r[2];
+        } else {
+          files++;
+          size += k.length();
+        }
+      }
+    return new long[] { size, files, dirs };
+  }
+
+  private void askRenameFile(final File f) {
+    EditText input = new EditText(this);
+    input.setText(f.getName());
+    int dot = f.getName().lastIndexOf('.');
+    input.setSelection(0, dot > 0 ? dot : f.getName().length());
+    new AlertDialog.Builder(this).setTitle("Переименовать (можно менять расширение)").setView(input)
+        .setPositiveButton("ОК", (d, w) -> {
+          String name = input.getText().toString().trim();
+          if (name.isEmpty())
+            return;
+          File dst = new File(f.getParentFile(), name);
+          if (dst.exists())
+            return;
+          if (f.renameTo(dst))
+            reloadCurrent();
+        }).setNegativeButton("Отмена", null).show();
+  }
 
   @Override
   protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -2970,9 +2699,8 @@ public class FileManagerActivity extends BaseActivity {
         FileEntry tmpEntry = new LocalFileEntry(tmp);
         String remoteDir = currentRemotePath != null ? currentRemotePath
             : ("/" + APP_SUBDIR_DEFAULT);
-        if (currentSource != null && currentSource.isRemote()) {
+        if (currentSource != null && currentSource.isRemote())
           doUploadToRemote(tmpEntry, currentSource, remoteDir);
-        }
       } catch (Exception e) {
         toast("Ошибка чтения файла: " + e.getMessage());
       }
@@ -2995,31 +2723,23 @@ public class FileManagerActivity extends BaseActivity {
     return fallback;
   }
 
-  // ============================================================
-  // Прогресс-диалог
-  // ============================================================
-
   private void showProgressDialog(String title, String message, Runnable onCancel) {
     if (!isUiAlive())
       return;
     if (progressDialog != null && progressDialog.isShowing())
       progressDialog.dismiss();
-
     View v = LayoutInflater.from(this).inflate(R.layout.dialog_progress, null);
     TextView tvTitle = v.findViewById(R.id.dp_title);
     TextView tvMsg = v.findViewById(R.id.dp_message);
     ProgressBar pb = v.findViewById(R.id.dp_progress);
     TextView tvPct = v.findViewById(R.id.dp_percent);
-
     tvTitle.setText(title != null ? title : "");
     tvMsg.setText(message != null ? message : "");
     pb.setProgress(0);
     tvPct.setText("0%");
-
     dialogProgressBar = pb;
     dialogMessage = tvMsg;
     dialogPercent = tvPct;
-
     progressDialog = new AlertDialog.Builder(this).setView(v).setCancelable(onCancel != null)
         .setNegativeButton(onCancel != null ? "Отмена" : null, (d, w) -> {
           if (onCancel != null)
@@ -3029,13 +2749,8 @@ public class FileManagerActivity extends BaseActivity {
   }
 
   private void updateProgressDialog(long done, long total) {
-    if (!isUiAlive())
-      return;
-    if (progressDialog == null || !progressDialog.isShowing())
-      return;
-    if (dialogProgressBar == null)
-      return;
-    if (total <= 0)
+    if (!isUiAlive() || progressDialog == null || !progressDialog.isShowing()
+        || dialogProgressBar == null || total <= 0)
       return;
     int p = (int) Math.min(100, (done * 100) / total);
     dialogProgressBar.setProgress(p);
@@ -3044,23 +2759,17 @@ public class FileManagerActivity extends BaseActivity {
   }
 
   private void dismissProgressDialog() {
-    if (progressDialog != null && progressDialog.isShowing()) {
+    if (progressDialog != null && progressDialog.isShowing())
       progressDialog.dismiss();
-    }
     progressDialog = null;
     dialogProgressBar = null;
     dialogMessage = null;
     dialogPercent = null;
   }
 
-  // ============================================================
-  // Хелперы
-  // ============================================================
-
   private void toast(String msg) {
-    if (!isUiAlive())
-      return;
-    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    if (isUiAlive())
+      Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
   }
 
   private boolean matchesPickExtensions(String name) {
@@ -3118,5 +2827,162 @@ public class FileManagerActivity extends BaseActivity {
       c.close();
     } catch (Throwable ignored) {
     }
+  }
+
+  // ============================================================
+  // Перемещение
+  // ============================================================
+
+  private void askMove(FileEntry entry) {
+    if (!isUiAlive())
+      return;
+    EditText input = new EditText(this);
+    input.setHint("Путь папки назначения");
+    input.setTextColor(0xFFFFFFFF);
+    new AlertDialog.Builder(this).setTitle("Переместить в…").setView(input)
+        .setPositiveButton("ОК", (d, w) -> {
+          String dst = input.getText().toString().trim();
+          if (TextUtils.isEmpty(dst))
+            return;
+          doMove(entry, dst);
+        }).setNegativeButton("Отмена", null).show();
+  }
+
+  private void doMove(FileEntry entry, String dstDirPath) {
+    if (!isUiAlive())
+      return;
+    if (entry.isRemote()) {
+      currentTransport.move(entry.getPath(), dstDirPath, new FileTransport.OpCallback() {
+        @Override
+        public void onSuccess() {
+          if (isUiAlive()) {
+            toast("✅ Перемещено");
+            reloadCurrent();
+          }
+        }
+
+        @Override
+        public void onError(FileTransportException e) {
+          if (isUiAlive())
+            toast(humanizeError(e));
+        }
+      });
+    } else {
+      File src = new File(entry.getPath());
+      File dst = new File(new File(dstDirPath), src.getName());
+      if (dst.exists()) {
+        toast("Уже существует");
+        return;
+      }
+      if (src.renameTo(dst)) {
+        toast("✅ Перемещено");
+        reloadCurrent();
+      } else
+        toast("❌ Ошибка");
+    }
+  }
+
+  // ============================================================
+  // Копирование в «Приложение» / во внешние загрузки
+  // ============================================================
+
+  private void askCopyToApp(FileEntry entry) {
+    if (!isUiAlive())
+      return;
+    File src = new File(entry.getPath());
+    if (!src.exists() || !src.isFile()) {
+      toast("Не файл");
+      return;
+    }
+    FileTypeHelper.Category cat = FileTypeHelper.getCategoryByFileName(src.getName());
+    File dir = new File(getFilesDir(), FileTypeHelper.getCategoryFolder(cat));
+    if (!dir.exists())
+      dir.mkdirs();
+    File dst = new File(dir, src.getName());
+    if (dst.exists()) {
+      new AlertDialog.Builder(this).setTitle("Файл уже есть").setMessage("Перезаписать?")
+          .setPositiveButton("Перезаписать", (d, w) -> copyLocalFile(src, dst, true))
+          .setNegativeButton("Отмена", null).show();
+    } else
+      copyLocalFile(src, dst, false);
+  }
+
+  private void askCopyToExternal(FileEntry entry) {
+    if (!isUiAlive())
+      return;
+    File src = new File(entry.getPath());
+    if (!src.exists() || !src.isFile()) {
+      toast("Не файл");
+      return;
+    }
+    File downloads = getExternalMealseDir();
+    if (downloads == null) {
+      toast("Внешнее хранилище недоступно");
+      return;
+    }
+    File dst = new File(downloads, src.getName());
+    if (dst.exists()) {
+      new AlertDialog.Builder(this).setTitle("Файл уже есть").setMessage("Перезаписать?")
+          .setPositiveButton("Перезаписать", (d, w) -> copyLocalFile(src, dst, true))
+          .setNegativeButton("Отмена", null).show();
+    } else
+      copyLocalFile(src, dst, false);
+  }
+
+  private void copyLocalFile(File src, File dst, boolean overwrite) {
+    if (!isUiAlive())
+      return;
+    showProgressDialog("Копирование", src.getName(), null);
+    new Thread(() -> {
+      InputStream in = null;
+      OutputStream out = null;
+      try {
+        if (overwrite && dst.exists())
+          dst.delete();
+        File parent = dst.getParentFile();
+        if (parent != null && !parent.exists())
+          parent.mkdirs();
+        long total = src.length();
+        long done = 0;
+        in = new BufferedInputStream(new FileInputStream(src), 64 * 1024);
+        out = new BufferedOutputStream(new FileOutputStream(dst), 64 * 1024);
+        byte[] buf = new byte[64 * 1024];
+        int r;
+        long lastReport = 0;
+        while ((r = in.read(buf)) != -1) {
+          out.write(buf, 0, r);
+          done += r;
+          long now = System.currentTimeMillis();
+          if (now - lastReport > 100 && total > 0) {
+            final long fdone = done, ftotal = total;
+            runOnUiThread(() -> {
+              if (isUiAlive())
+                updateProgressDialog(fdone, ftotal);
+            });
+            lastReport = now;
+          }
+        }
+        out.flush();
+        final File fdst = dst;
+        runOnUiThread(() -> {
+          if (!isUiAlive())
+            return;
+          dismissProgressDialog();
+          toast("✅ Скопировано: " + fdst.getName());
+          reloadCurrent();
+        });
+      } catch (IOException e) {
+        log.logError("copyLocalFile", e);
+        runOnUiThread(() -> {
+          if (isUiAlive()) {
+            dismissProgressDialog();
+            toast("❌ Ошибка: " + e.getMessage());
+          }
+        });
+      } finally {
+        closeQuietly(in);
+        closeQuietly(out);
+      }
+    }, "FileManagerCopy").start();
   }
 }

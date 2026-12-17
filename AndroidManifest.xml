@@ -30,6 +30,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Разрешения (вне <application>) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+
     <uses-feature
         android:name="android.hardware.wifi.direct"
         android:required="false" />
@@ -131,6 +138,23 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.NoActionBar" />
+
+        <activity
+            android:name=".CalendarActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Aliwir.DayNight" />
+        <activity
+            android:name=".DiaryActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Aliwir.DayNight" />
+        <activity
+            android:name=".DiaryAddEventActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Aliwir.DayNight" />
+
+        <receiver
+            android:name=".CalendarReminderReceiver"
+            android:exported="false" />
 
         <!-- HTTP-сигналы/доставка (константы ACTION_SIGNAL использует MealseApp) -->
         <service

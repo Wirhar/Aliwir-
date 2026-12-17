@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/diary_menu_backup"
+        android:icon="@android:drawable/ic_menu_save"
+        android:title="💾 Бекап"
+        android:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/diary_menu_restore"
+        android:icon="@android:drawable/ic_menu_upload"
+        android:title="📂 Восстановить"
+        android:showAsAction="never" />
+    <item
+        android:id="@+id/diary_menu_process_repeat"
+        android:icon="@android:drawable/ic_menu_revert"
+        android:title="🔄 Обработать повторения"
+        android:showAsAction="never" />
+</menu>

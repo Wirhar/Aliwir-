@@ -41,6 +41,8 @@ public class MainActivity extends BaseActivity implements OnCardActionHandler {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.activity_main);
 
+    applyHeaderTitle();
+
     log = MealseLogger.get(this, "MainActivity");
     log.log("onCreate");
 
@@ -144,5 +146,19 @@ public class MainActivity extends BaseActivity implements OnCardActionHandler {
           .makeText(this, "Не удалось открыть: " + e.getMessage(), android.widget.Toast.LENGTH_LONG)
           .show();
     }
+  }
+
+  private void applyHeaderTitle() {
+    TextView t = findViewById(R.id.app_title);
+    if (t != null) {
+      t.setText(getSharedPreferences(SettingsActivity.PREFS, MODE_PRIVATE)
+          .getString(SettingsActivity.KEY_HEADER, SettingsActivity.DEFAULT_HEADER));
+    }
+  }
+
+  @Override
+  protected void onResume() {
+    super.onResume();
+    applyHeaderTitle();
   }
 }

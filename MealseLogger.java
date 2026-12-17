@@ -42,6 +42,22 @@ public class MealseLogger {
   private static final String TAG_BASE = "MealseLogger";
   public static final String LOG_DIR_NAME = "AliwirLogs";
   private static final String SHARED_LOG_NAME = "aliwir_all.txt";
+
+  public static final String SETTINGS_PREFS = "aliwir_settings";
+  public static final String KEY_LOG_LOCATION = "log_location";
+  public static final String LOG_LOC_EXTERNAL = "external";
+  public static final String LOG_LOC_INTERNAL = "internal";
+
+  /** Выбрано ли хранение логов во внутренней памяти (📦 Приложение/AliwirLogs). */
+  public static boolean isInternalLog(Context c) {
+    try {
+      return LOG_LOC_INTERNAL.equals(c.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
+          .getString(KEY_LOG_LOCATION, LOG_LOC_EXTERNAL));
+    } catch (Throwable t) {
+      return false;
+    }
+  }
+
   private static final SimpleDateFormat TS_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS",
       Locale.getDefault());
 
@@ -212,32 +228,33 @@ public class MealseLogger {
    * Порядок: 1. /storage/emulated/0/MealseLogs/ (публичная, если доступна) 2. getExternalFilesDir()/MealseLogs/ (app-specific) 3. null → вызывающий использует внутреннее хранилище
    */
   public static File resolveLogDir(Context context) {
-    // 1. Пытаемся создать публичную папку в корне внешнего хранилища
-    File publicDir = tryPublicLogDir();
-    if (publicDir != null && canWrite(publicDir)) {
-      return publicDir;
+    // ★ Настройка: внутренняя память — сразу getFilesDir()/AliwirLogs
+    if (isInternalLog(context)) {
+      File dir = new File(context.getFilesDir(), LOG_DIR_NAME);
+      if (!dir.exists())
+        dir.mkdirs();
+      return dir;
     }
-
-    // 2. Fallback — app-specific внешнее
+    // 1. Публичная папка во внешнем хранилище
+    File publicDir = tryPublicLogDir();
+    if (publicDir != null && canWrite(publicDir))
+      return publicDir;
+    // 2. App-specific внешнее
     try {
       File external = context.getExternalFilesDir(null);
       if (external != null
           && (Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())
               || !Environment.isExternalStorageRemovable())) {
         File appDir = new File(external, LOG_DIR_NAME);
-        if (!appDir.exists()) {
-          // noinspection ResultOfMethodCallIgnored
+        if (!appDir.exists())
           appDir.mkdirs();
-        }
-        if (canWrite(appDir)) {
+        if (canWrite(appDir))
           return appDir;
-        }
       }
     } catch (Exception e) {
       Log.e(TAG_BASE, "Ошибка app-specific внешнего хранилища", e);
     }
-
-    return null;
+    return null; // вызывающий использует внутреннее хранилище
   }
 
   /**

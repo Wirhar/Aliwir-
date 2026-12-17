@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/app_background">
+
+    <android.widget.Toolbar
+        android:id="@+id/diary_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?android:attr/actionBarSize"
+        android:background="@color/surface"
+        android:titleTextColor="@color/text_primary" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/diaryNavPanel"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:background="@color/surface"
+            android:gravity="center_vertical">
+
+            <ScrollView
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:scrollbars="none"
+                android:fillViewport="true">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:gravity="center">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:gravity="top|center_horizontal"
+                        android:paddingTop="8dp">
+
+                        <com.example.aliwir.VerticalButton
+                            android:id="@+id/navBtnMenu"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text=" ☰ "
+                            android:textColor="@color/text_primary"
+                            android:textSize="24sp"
+                            android:background="@null"
+                            android:clickable="true"
+                            android:focusable="true" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:gravity="center">
+
+                        <com.example.aliwir.VerticalButton
+                            android:id="@+id/navBtnYear"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text=" ГОД "
+                            android:textColor="@color/text_primary"
+                            android:textSize="24sp"
+                            android:background="@null"
+                            android:clickable="true"
+                            android:focusable="true" />
+
+                        <com.example.aliwir.VerticalButton
+                            android:id="@+id/navBtnMonth"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text=" МЕСЯЦ "
+                            android:textColor="@color/text_primary"
+                            android:textSize="24sp"
+                            android:background="@null"
+                            android:clickable="true"
+                            android:focusable="true" />
+
+                        <com.example.aliwir.VerticalButton
+                            android:id="@+id/navBtnWeek"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text=" НЕДЕЛЯ "
+                            android:textColor="@color/text_primary"
+                            android:textSize="24sp"
+                            android:background="@null"
+                            android:clickable="true"
+                            android:focusable="true" />
+
+                        <com.example.aliwir.VerticalButton
+                            android:id="@+id/navBtnDay"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text=" ДЕНЬ "
+                            android:textColor="@color/text_primary"
+                            android:textSize="24sp"
+                            android:background="@null"
+                            android:clickable="true"
+                            android:focusable="true" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical" />
+                </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/diaryContentContainer"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+    </LinearLayout>
+</LinearLayout>

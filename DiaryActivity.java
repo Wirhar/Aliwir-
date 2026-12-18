@@ -85,6 +85,7 @@ public class DiaryActivity extends BaseActivity {
     initNavButtons();
     NotificationHelper.ensureChannels(this);
     requestNotificationPermission();
+    openEventFromWidget(getIntent());
 
     contentContainer.post(() -> {
       applyView(ViewMode.MONTH);
@@ -288,6 +289,28 @@ public class DiaryActivity extends BaseActivity {
   }
 
   // ==================== СОБЫТИЯ ====================
+
+  /** Тап по задаче в виджете: открыть именно эту задачу. */
+  private void openEventFromWidget(Intent from) {
+    if (from == null)
+      return;
+    String openId = from.getStringExtra("open_event_id");
+    if (openId == null || openId.isEmpty())
+      return;
+    try {
+      DiaryEvent e = storageManager.getEventById(openId);
+      if (e == null) {
+        toast("Задача не найдена");
+        return;
+      }
+      Intent i = new Intent(this, DiaryAddEventActivity.class);
+      i.putExtra("event_id", e.getId());
+      i.putExtra("date", e.getDate());
+      startActivityForResult(i, REQUEST_ADD_EVENT);
+    } catch (Throwable t) {
+      log.logError("openEventFromWidget", t);
+    }
+  }
 
   private void deleteEvent(DiaryEvent event) {
     new AlertDialog.Builder(this).setTitle("Удаление")
@@ -504,6 +527,11 @@ public class DiaryActivity extends BaseActivity {
       performRestore();
       return true;
     }
+    if (id == R.id.diary_menu_widget_settings) {
+      startActivity(new Intent(this, DiaryWidgetSettingsActivity.class));
+      return true;
+    }
+
     if (id == R.id.diary_menu_process_repeat) {
       storageManager.processPendingRepeatingEvents();
       CalendarSync.syncDiaryToCalendar(this);
@@ -531,6 +559,7 @@ public class DiaryActivity extends BaseActivity {
     log.log("onResume");
     storageManager.processPendingRepeatingEvents();
     CalendarSync.syncDiaryToCalendar(this);
+    DiaryWidgetUpdater.updateAll(this);
     refreshNotesFromFiles();
     applyView(currentMode); // дата сохраняется — currentCalendar синхронизирован с видами
   }

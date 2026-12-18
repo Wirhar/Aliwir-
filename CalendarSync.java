@@ -13,16 +13,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Синхронизация дневник → календарь + планирование напоминаний + broadcast обновления UI.
- * Фикс Barsic: устаревшие (выполненные/удалённые) события дневника теперь УДАЛЯЮТСЯ
- * из календаря, поэтому «сообщения» на главном/лок-скрине не зависают.
+ * Синхронизация дневник → календарь + планирование напоминаний + broadcast обновления UI. Фикс Barsic: устаревшие (выполненные/удалённые) события дневника теперь УДАЛЯЮТСЯ из календаря, поэтому «сообщения» на главном/лок-скрине не зависают.
  */
 public final class CalendarSync {
 
   public static final String ACTION_UPDATE = "com.example.aliwir.action.UPDATE_CALENDAR";
   private static final String TAG = "CalendarSync";
 
-  private CalendarSync() {}
+  private CalendarSync() {
+  }
 
   public static CalendarEvent fromDiary(DiaryEvent e) {
     CalendarEvent ce = new CalendarEvent();
@@ -47,7 +46,8 @@ public final class CalendarSync {
     try {
       List<DiaryEvent> active = dm.getAllActiveEvents();
       Map<String, DiaryEvent> byId = new HashMap<>();
-      for (DiaryEvent e : active) byId.put(e.getId(), e);
+      for (DiaryEvent e : active)
+        byId.put(e.getId(), e);
 
       List<CalendarEvent> cal = cm.loadEvents();
       int removed = 0;
@@ -63,13 +63,19 @@ public final class CalendarSync {
         CalendarEvent ce = fromDiary(e);
         boolean found = false;
         for (int i = 0; i < cal.size(); i++) {
-          if (cal.get(i).getId().equals(e.getId())) { cal.set(i, ce); found = true; break; }
+          if (cal.get(i).getId().equals(e.getId())) {
+            cal.set(i, ce);
+            found = true;
+            break;
+          }
         }
-        if (!found) cal.add(ce);
+        if (!found)
+          cal.add(ce);
       }
       cm.saveAllEvents(cal);
       log.log("sync diary→calendar: active=" + active.size() + ", removedStale=" + removed);
       NotificationHelper.updateLockScreenNotification(c);
+      DiaryWidgetUpdater.updateAll(c); // виджет живёт вместе с ежедневником
       sendUpdateBroadcast(c);
     } catch (Exception e) {
       log.logError("syncDiaryToCalendar failed", e);
@@ -109,7 +115,8 @@ public final class CalendarSync {
 
   public static void scheduleSoundReminder(Context c, CalendarEvent e) {
     MealseLogger log = MealseLogger.get(c, TAG);
-    if (e == null || !e.isHasSoundReminder()) return;
+    if (e == null || !e.isHasSoundReminder())
+      return;
     long reminderTime = e.getSoundReminderTime();
     if (reminderTime <= System.currentTimeMillis()) {
       log.log("reminder skipped (past): " + e.getTitle());
@@ -117,7 +124,8 @@ public final class CalendarSync {
     }
     try {
       AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-      if (am == null) return;
+      if (am == null)
+        return;
       PendingIntent pi = buildReminderIntent(c, e);
       boolean exact = true;
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
@@ -136,13 +144,15 @@ public final class CalendarSync {
   }
 
   public static void cancelSoundReminder(Context c, String eventId) {
-    if (eventId == null) return;
+    if (eventId == null)
+      return;
     try {
       AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
       Intent intent = new Intent(c, CalendarReminderReceiver.class);
       PendingIntent pi = PendingIntent.getBroadcast(c, eventId.hashCode(), intent,
           PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-      if (am != null) am.cancel(pi);
+      if (am != null)
+        am.cancel(pi);
       MealseLogger.get(c, TAG).log("reminder cancelled: id=" + eventId);
     } catch (Exception ex) {
       MealseLogger.get(c, TAG).logError("cancelSoundReminder", ex);

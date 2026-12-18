@@ -11,6 +11,11 @@
         android:title="📂 Восстановить"
         android:showAsAction="never" />
     <item
+        android:id="@+id/diary_menu_widget_settings"
+        android:icon="@android:drawable/ic_menu_preferences"
+        android:title="📱 Виджет"
+        android:showAsAction="never" />
+    <item
         android:id="@+id/diary_menu_process_repeat"
         android:icon="@android:drawable/ic_menu_revert"
         android:title="🔄 Обработать повторения"

@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Экран настроек виджета ежедневника. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/app_background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@color/surface"
+            android:paddingStart="8dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
+            android:elevation="2dp">
+
+            <ImageButton
+                android:id="@+id/widget_settings_back"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@drawable/ic_arrow_back"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Назад"
+                android:scaleType="centerInside"
+                android:padding="8dp" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:text="Виджет ежедневника"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_primary" />
+        </LinearLayout>
+
+        <!-- Включение / выключение -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@color/surface"
+            android:layout_marginTop="16dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Показывать виджет"
+                android:textSize="16sp"
+                android:textColor="@color/text_primary" />
+
+            <Switch
+                android:id="@+id/sw_widget_enabled"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <!-- Явная установка виджета из приложения (requestPinAppWidget) -->
+        <Button
+            android:id="@+id/btn_widget_add_home"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginTop="12dp"
+            android:text="Добавить на главный экран" />
+
+        <!-- Размер -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Размер окна (сколько задач показывать)"
+            android:textSize="13sp"
+            android:textColor="@color/text_secondary"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp" />
+
+        <RadioGroup
+            android:id="@+id/widget_size_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@color/surface"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <RadioButton android:id="@+id/widget_size_s"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Компактный — до 4 задач" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+
+            <RadioButton android:id="@+id/widget_size_m"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Средний — до 8 задач" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+
+            <RadioButton android:id="@+id/widget_size_l"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Большой — до 12 задач" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+        </RadioGroup>
+
+        <!-- Тема -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Цветовая тема"
+            android:textSize="13sp"
+            android:textColor="@color/text_secondary"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp" />
+
+        <RadioGroup
+            android:id="@+id/widget_theme_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@color/surface"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <RadioButton android:id="@+id/widget_theme_light"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Светлая" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+
+            <RadioButton android:id="@+id/widget_theme_dark"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Тёмная" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+
+            <RadioButton android:id="@+id/widget_theme_accent"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Акцентная" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+
+            <RadioButton android:id="@+id/widget_theme_transparent"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Прозрачная" android:textSize="16sp"
+                android:textColor="@color/text_primary"
+                android:paddingTop="12dp" android:paddingBottom="12dp" />
+        </RadioGroup>
+
+        <!-- Размер шрифта шапки -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Размер шрифта шапки (время, день недели, дата)"
+            android:textSize="13sp"
+            android:textColor="@color/text_secondary"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@color/surface"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp">
+
+            <Button
+                android:id="@+id/btn_header_size_minus"
+                android:layout_width="48dp"
+                android:layout_height="wrap_content"
+                android:text="−" />
+
+            <TextView
+                android:id="@+id/tv_header_size"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="20 sp"
+                android:textSize="16sp"
+                android:textColor="@color/text_primary" />
+
+            <Button
+                android:id="@+id/btn_header_size_plus"
+                android:layout_width="48dp"
+                android:layout_height="wrap_content"
+                android:text="+" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Размер самого окна виджета можно менять на главном экране: долгое нажатие на виджет → растягивание. Список задач прокручивается внутри виджета; «размер окна» задаёт, сколько задач доступно в списке."
+            android:textSize="12sp"
+            android:textColor="@color/text_hint"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="24dp" />
+    </LinearLayout>
+</ScrollView>

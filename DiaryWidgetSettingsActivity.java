@@ -46,7 +46,7 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
   private SeekBar sbTextColor, sbBgColor, sbBgAlpha;
   private TextView tvTextColor, tvBgColor, tvBgAlpha, tvContrastWarning;
   private ImageView ivPreviewBg;
-  private TextView tvPreviewTime, tvPreviewDay, tvPreviewDate, tvPreviewCount;
+  private ImageView ivPreviewTime, ivPreviewDay, ivPreviewDate, ivPreviewCount;
   private EditText etHeaderSize;
   private TextView tvHeaderSizeHint;
 
@@ -75,10 +75,10 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
     tvBgAlpha = findViewById(R.id.tv_bg_alpha);
     tvContrastWarning = findViewById(R.id.tv_contrast_warning);
     ivPreviewBg = findViewById(R.id.iv_preview_bg);
-    tvPreviewTime = findViewById(R.id.tv_preview_time);
-    tvPreviewDay = findViewById(R.id.tv_preview_day);
-    tvPreviewDate = findViewById(R.id.tv_preview_date);
-    tvPreviewCount = findViewById(R.id.tv_preview_count);
+    ivPreviewTime = findViewById(R.id.iv_preview_time);
+    ivPreviewDay = findViewById(R.id.iv_preview_day);
+    ivPreviewDate = findViewById(R.id.iv_preview_date);
+    ivPreviewCount = findViewById(R.id.iv_preview_count);
     etHeaderSize = findViewById(R.id.et_header_size);
     tvHeaderSizeHint = findViewById(R.id.tv_header_size_hint);
     Button addBtn = findViewById(R.id.btn_widget_add_home);
@@ -287,27 +287,29 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
       ivPreviewBg.setColorFilter(bg);
       ivPreviewBg.setImageAlpha(alphaPercent * 255 / 100);
     }
-    if (tvPreviewTime != null) {
-      tvPreviewTime.setTextColor(text);
-      tvPreviewTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, headerSize);
-    }
-    if (tvPreviewDay != null) {
-      tvPreviewDay.setTextColor(sub);
-      tvPreviewDay.setTextSize(TypedValue.COMPLEX_UNIT_SP, subSize);
-      tvPreviewDay.setText(new SimpleDateFormat("EEEE", new Locale("ru")).format(new Date()));
-    }
-    if (tvPreviewDate != null) {
-      tvPreviewDate.setTextColor(text);
-      tvPreviewDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, subSize);
-      tvPreviewDate.setText(new SimpleDateFormat("d MMMM", new Locale("ru")).format(new Date()));
-    }
-    if (tvPreviewCount != null) {
-      tvPreviewCount.setTextColor(sub); // размер счётчика не меняется — 12sp из разметки
-    }
+    // ★ Предпросмотр рисуется тем же рендером, что и виджет: с обводкой цвета фона
+    int bgOutline = DiaryWidgetUpdater.outlineColor(this);
+    putPreviewText(ivPreviewTime,
+        new SimpleDateFormat("HH:mm", new Locale("ru")).format(new Date()),
+        text, headerSize, true, bgOutline);
+    putPreviewText(ivPreviewDay, new SimpleDateFormat("EEEE", new Locale("ru")).format(new Date()),
+        sub, subSize, false, bgOutline);
+    putPreviewText(ivPreviewDate, new SimpleDateFormat("d MMMM", new Locale("ru")).format(new Date()),
+        text, subSize, false, bgOutline);
+    putPreviewText(ivPreviewCount, "3 задачи", sub, DiaryWidgetUpdater.COUNT_SP, false, bgOutline);
+
     if (tvContrastWarning != null) {
       tvContrastWarning
           .setVisibility(DiaryWidgetUpdater.isContrastRisky(this) ? View.VISIBLE : View.GONE);
     }
+  }
+
+  /** ★ Предпросмотр: текст с обводкой через тот же рендер, что и в виджете. */
+  private void putPreviewText(ImageView iv, String text, int fillColor, float sizeSp,
+      boolean bold, int bgOutline) {
+    if (iv == null) return;
+    Bitmap bmp = WidgetTextBitmap.render(this, text, sizeSp, fillColor, bgOutline, bold, 0);
+    if (bmp != null) iv.setImageBitmap(bmp);
   }
 
   // ============================================================

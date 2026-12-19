@@ -6,9 +6,11 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -29,12 +31,26 @@ import java.util.Locale;
  *   Дорожка рисуется прямоугольником (без скругления), иначе края срезаются
  *   и сквозь них просвечивает фон — оба конца выглядели белыми.
  *
+ * ★ ОБВОДКА ТЕКСТА: цвет обводки = цвет фона виджета, но обводка ВСЕГДА
+ *   100% непрозрачная (ползунок «Прозрачность фона» действует только на
+ *   подложку). Толщина — 6% от размера шрифта: обводка облегает буквы
+ *   и цифры, не выходя за их пределы. Реализация — WidgetTextBitmap.
+ *
  * Два независимых бегунка (текст и фон) берут цвет из одной палитры.
  * Прозрачность фона — отдельный ползунок, влияет только на подложку.
  * Шапка: время = headerSize, день недели и дата = headerSize − 5;
  * размер счётчика задач не меняется.
  */
 public final class DiaryWidgetUpdater {
+
+  // ---------- ★ Обводка текста ----------
+  /** Доля толщины обводки от размера шрифта (6%). */
+  public static final float OUTLINE_FRACTION = 0.06f;
+  /** Размеры шрифтов, заданные в разметке (sp). */
+  public static final int ROW_TIME_SP = 13;
+  public static final int ROW_TITLE_SP = 14;
+  public static final int EMPTY_SP = 13;
+  public static final int COUNT_SP = 12;
 
   // ---------- Ключи настроек ----------
   public static final String KEY_ENABLED = "diary_widget_enabled";
@@ -401,20 +417,17 @@ public final class DiaryWidgetUpdater {
     views.setInt(R.id.widget_bg, "setColorFilter", bgColor);
     views.setInt(R.id.widget_bg, "setImageAlpha", alphaPercent * 255 / 100);
 
+    // ★ Цвет обводки = цвет фона, но ВСЕГДА полностью непрозрачный:
+    // ползунок «Прозрачность фона» действует только на подложку (widget_bg)
+    int strokeColor = bgColor | 0xFF000000;
+
+    // ★ Время: основной TextClock (тикает сам) + 8 копий-обводок цвета фона
     views.setTextColor(R.id.widget_header_time, textColor);
-    views.setTextColor(R.id.widget_header_day, subColor);
-    views.setTextColor(R.id.widget_header_date, textColor);
-    views.setTextColor(R.id.widget_header_count, subColor);
-
     views.setTextViewTextSize(R.id.widget_header_time, TypedValue.COMPLEX_UNIT_SP, headerSize);
-    views.setTextViewTextSize(R.id.widget_header_day, TypedValue.COMPLEX_UNIT_SP, subSize);
-    views.setTextViewTextSize(R.id.widget_header_date, TypedValue.COMPLEX_UNIT_SP, subSize);
-    // размер счётчика задач не меняем — 12sp из разметки
+    applyTimeOutline(views, c, strokeColor, headerSize);
 
-    Locale ru = new Locale("ru");
-    Date now = new Date();
-    views.setTextViewText(R.id.widget_header_day, new SimpleDateFormat("EEEE", ru).format(now));
-    views.setTextViewText(R.id.widget_header_date, new SimpleDateFormat("d MMMM", ru).format(now));
+    // Ширина виджета в px — для ограничения длины строк (многоточие)
+    int widgetWidthPx = widgetWidthPx(c, appWidgetId);
 
     int count = 0;
     try {
@@ -424,10 +437,22 @@ public final class DiaryWidgetUpdater {
     } catch (Throwable t) {
       log.logError("buildViews: чтение числа задач", t);
     }
-    views.setTextViewText(R.id.widget_header_count,
-        enabled ? count + " " + NotificationHelper.plural(count, "задача", "задачи", "задач") : "");
+
+    Locale ru = new Locale("ru");
+    Date now = new Date();
+
+    // ★ Остальной текст шапки — Bitmap с обводкой цвета фона
+    putBitmapText(views, c, R.id.widget_header_day,
+        new SimpleDateFormat("EEEE", ru).format(now), subColor, subSize, false, 0);
+    putBitmapText(views, c, R.id.widget_header_date,
+        new SimpleDateFormat("d MMMM", ru).format(now), textColor, subSize, false, 0);
+    putBitmapText(views, c, R.id.widget_header_count,
+        enabled ? count + " " + NotificationHelper.plural(count, "задача", "задачи", "задач") : "",
+        subColor, COUNT_SP, false, 0);
 
     views.setOnClickPendingIntent(R.id.widget_root, openDiaryIntent(c, REQ_OPEN_DIARY, false));
+
+
 
     log.log("buildViews id=" + appWidgetId + ": text=" + hex(textColor)
         + " (" + colorName(getTextIndex(c)) + "), bg=" + hex(bgColor)
@@ -445,21 +470,98 @@ public final class DiaryWidgetUpdater {
     svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
     svc.putExtra("text_color", textColor);
     svc.putExtra("sub_color", subColor);
+    svc.putExtra("bg_color", strokeColor);
+    svc.putExtra("row_width_px", widgetWidthPx);
     svc.putExtra("enabled", enabled);
-    // ★ цвета в URI: адаптер кэшируется по Intent.filterEquals(), без extras
+    // ★ параметры в URI: адаптер кэшируется по Intent.filterEquals(), без extras
     svc.setData(Uri.parse("widget://diary/" + appWidgetId
-        + "/" + textColor + "/" + subColor + "/" + enabled));
+        + "/" + textColor + "/" + subColor + "/" + strokeColor
+        + "/" + widgetWidthPx + "/" + (enabled ? 1 : 0)));
 
     views.setRemoteAdapter(R.id.widget_list, svc);
+
     views.setPendingIntentTemplate(R.id.widget_list, openDiaryIntent(c, REQ_OPEN_TASK, true));
 
     views.setViewVisibility(R.id.widget_list, View.VISIBLE);
     views.setEmptyView(R.id.widget_list, R.id.widget_empty);
-    views.setTextViewText(R.id.widget_empty,
-        enabled ? "Нет задач на сегодня" : "Виджет выключен — включите в ежедневнике");
-    views.setTextColor(R.id.widget_empty, subColor);
+    int emptyMax = widgetWidthPx > 0
+        ? Math.max(40, widgetWidthPx - (int) WidgetTextBitmap.dpToPx(c, 26)) : 0;
+    putBitmapText(views, c, R.id.widget_empty,
+        enabled ? "Нет задач на сегодня" : "Виджет выключен — включите в ежедневнике",
+        subColor, EMPTY_SP, false, emptyMax);
 
     return views;
+  }
+
+  // ============================================================
+  // ★ Обводка текста (подложка цвета фона, всегда 100% непрозрачная)
+  // ============================================================
+
+  /** Цвет обводки: цвет фона виджета, всегда полностью непрозрачный. */
+  public static int outlineColor(Context c) {
+    return bgColor(c) | 0xFF000000;
+  }
+
+  /** Ширина виджета в px (для ограничения длины текста). 0 — неизвестна. */
+  private static int widgetWidthPx(Context c, int appWidgetId) {
+    try {
+      AppWidgetManager mgr = AppWidgetManager.getInstance(c);
+      if (mgr == null) return 0;
+      Bundle opts = mgr.getAppWidgetOptions(appWidgetId);
+      if (opts == null) return 0;
+      int wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
+      if (wDp <= 0) wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+      if (wDp <= 0) return 0;
+      return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, wDp,
+          c.getResources().getDisplayMetrics());
+    } catch (Throwable t) {
+      return 0;
+    }
+  }
+
+  /** Рисует текст с обводкой в Bitmap и показывает его в ImageView. */
+  private static void putBitmapText(RemoteViews views, Context c, int viewId, String text,
+      int fillColor, float sizeSp, boolean bold, int maxWidthPx) {
+    Bitmap bmp = WidgetTextBitmap.render(c, text, sizeSp, fillColor,
+        outlineColor(c), bold, maxWidthPx);
+    if (bmp != null) {
+      views.setImageViewBitmap(viewId, bmp);
+    }
+  }
+
+  /**
+   * ★ Обводка времени: 8 копий TextClock тем же шрифтом и цветом фона
+   * (всегда непрозрачным), сдвинутые во все стороны на толщину обводки.
+   * Копии тикают сами — время обновляется без пересборки виджета.
+   * Толщина обводки привязана к размеру шрифта шапки.
+   */
+  private static void applyTimeOutline(RemoteViews views, Context c, int strokeColor,
+      int headerSize) {
+    int[] ids = {
+        R.id.widget_time_halo1, R.id.widget_time_halo2, R.id.widget_time_halo3,
+        R.id.widget_time_halo4, R.id.widget_time_halo5, R.id.widget_time_halo6,
+        R.id.widget_time_halo7, R.id.widget_time_halo8
+    };
+    float dDp = Math.max(1f, Math.min(4f, Math.round(headerSize * OUTLINE_FRACTION)));
+    int d = (int) Math.max(1, WidgetTextBitmap.dpToPx(c, dDp));
+    // Отступы копий: {left, top, right, bottom}; сдвиг глифа = (left - d, top - d).
+    // Все копии одного размера (текст + 2d), основная центрируется —
+    // смещения выходят ровно на одну толщину обводки.
+    int[][] pad = {
+        {0, 0, 2 * d, 2 * d},   // вверх-влево
+        {d, 0, d, 2 * d},       // вверх
+        {2 * d, 0, 0, 2 * d},   // вверх-вправо
+        {0, d, 2 * d, d},       // влево
+        {2 * d, d, 0, d},       // вправо
+        {0, 2 * d, 2 * d, 0},   // вниз-влево
+        {d, 2 * d, d, 0},       // вниз
+        {2 * d, 2 * d, 0, 0}    // вниз-вправо
+    };
+    for (int i = 0; i < ids.length; i++) {
+      views.setTextColor(ids[i], strokeColor);
+      views.setTextViewTextSize(ids[i], TypedValue.COMPLEX_UNIT_SP, headerSize);
+      views.setViewPadding(ids[i], pad[i][0], pad[i][1], pad[i][2], pad[i][3]);
+    }
   }
 
   private static PendingIntent openDiaryIntent(Context c, int requestCode, boolean mutable) {

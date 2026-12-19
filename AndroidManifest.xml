@@ -35,7 +35,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    
+
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
 
@@ -164,7 +164,7 @@
             android:name=".DiaryWidgetViewsService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
-        
+
         <!-- Виджет ежедневника на главном экране -->
         <receiver
             android:name=".DiaryWidget"
@@ -172,14 +172,24 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
+
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/diary_widget_info" />
         </receiver>
-        
+
         <receiver
             android:name=".CalendarReminderReceiver"
             android:exported="false" />
+
+        <!-- ★ Восстановление карточки экрана блокировки после смахивания -->
+        <receiver
+            android:name=".DiaryLockScreenReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.aliwir.lock.REPOST" />
+            </intent-filter>
+        </receiver>
 
         <!-- HTTP-сигналы/доставка (константы ACTION_SIGNAL использует MealseApp) -->
         <service

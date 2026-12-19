@@ -484,8 +484,8 @@ public final class DiaryWidgetUpdater {
     int subColor = subColor(c);
     int bgColor = bgColor(c);
     int headerSize = getHeaderSize(c);
-    int subSize = subHeaderSize(headerSize);
-    int dateSize = Math.max(8, subSize - HEADER_SUB_DELTA);
+    int subSize = subHeaderSize(headerSize - HEADER_SUB_DELTA-3);
+    int dateSize = Math.max(8, subSize+3);
     int spacingPx = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP,
         getHeaderSpacing(c), c.getResources().getDisplayMetrics());
 

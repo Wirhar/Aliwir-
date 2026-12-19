@@ -5,10 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * ★ Восстанавливает карточку на экране блокировки:
- *  • ACTION_REPOST — пользователь смахнул уведомление (deleteIntent);
- *  • SCREEN_ON / USER_PRESENT — экран включился (регистрируется в рантайме).
- * Если функция выключена — ничего не публикует.
+ * ★ Восстанавливает карточку на экране блокировки: • ACTION_REPOST — пользователь смахнул уведомление (deleteIntent); • SCREEN_ON / USER_PRESENT — экран включился (регистрируется в рантайме). Если функция выключена — ничего не публикует.
  */
 public class DiaryLockScreenReceiver extends BroadcastReceiver {
 
@@ -25,6 +22,9 @@ public class DiaryLockScreenReceiver extends BroadcastReceiver {
     }
     boolean force = DiaryLockScreen.ACTION_REPOST.equals(a);
     log.log("восстановление карточки, action=" + a + ", force=" + force);
-    DiaryLockScreen.update(context, force);
+    if (DiaryLockScreen.ACTION_REPOST.equals(a)) {
+      DiaryLockScreen.markUnposted(context);
+    }
+    DiaryLockScreen.update(context, DiaryLockScreen.ACTION_REPOST.equals(a));
   }
 }

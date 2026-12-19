@@ -561,12 +561,8 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
                 + "работает вариант с карточкой.");
 
     new android.app.AlertDialog.Builder(this).setTitle("Виджет на экране блокировки")
-        .setMessage(msg).setPositiveButton("Настройки блокировки", (d, w) -> {
-          if (!DiaryLockScreen.openLockScreenWidgetSettings(this)) {
-            DiaryLockScreen.openNotificationSettings(this);
-          }
-        })
-        .setNeutralButton("Настройки уведомлений",
+        .setPositiveButton("Настройки канала", (d, w) -> DiaryLockScreen.openChannelSettings(this))
+        .setNeutralButton("Все уведомления",
             (d, w) -> DiaryLockScreen.openNotificationSettings(this))
         .setNegativeButton("Закрыть", null).show();
   }

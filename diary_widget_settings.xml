@@ -308,7 +308,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="🔒 Добавить на экран блокировки"
+                android:text="🔔 Уведомления напоминаний"
                 android:backgroundTint="@color/accent"
                 android:textColor="@color/on_accent"
                 android:textSize="15sp"
@@ -319,7 +319,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Карточка с задачами и живыми часами появится на заблокированном экране. Полноценный виджет локскрина зависит от прошивки (Android 16 QPR2+)."
+                android:text="Напоминания приходят в назначенное время и видны на экране блокировки. Их можно смахнуть. Постоянный виджет на локскрине невозможен: системную заставку заменить нельзя."
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>

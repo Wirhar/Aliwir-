@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Вариант виджета для экрана блокировки (keyguard).
+     Шапка идентична домашней: живой TextClock + 8 копий-обводок.
+     Список статический (LinearLayout) — на локскрине коллекция может не поддерживаться. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:adjustViewBounds="false"
+        android:src="@drawable/widget_bg_light"
+        android:contentDescription="@null" />
+
+    <LinearLayout
+        android:id="@+id/widget_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="6dp">
+
+        <FrameLayout
+            android:id="@+id/widget_header_time_box"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+
+            <TextClock android:id="@+id/widget_time_halo1"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                android:textSize="20sp" android:textStyle="bold" android:textColor="#FFFFFFFF" android:maxLines="1" />
+            <TextClock android:id="@+id/widget_time_halo2"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                android:textSize="20sp" android:textStyle="bold" android:textColor="#FFFFFFFF" android:maxLines="1" />
+            <TextClock android:id="@+id/widget_time_halo3"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                android:textSize="20sp" android:textStyle="bold" android:textColor="#FFFFFFFF" android:maxLines="1" />
+            <TextClock android:id="@+id/widget_time_halo4"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                android:textSize="20sp" android:textStyle="bold" android:textColor="#FFFFFFFF" android:maxLines="1" />
+            <TextClock android:id="@+id/widget_time_halo5"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                android:textSize="20sp" android:textStyle="bold" android:textColor="#FFFFFFFF" android:maxLines="1" />
+            <TextClock android:id="@+id/widget_time_halo6"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                android:textSize="20sp" android:textStyle="bold" android:textColor="#FFFFFFFF" android:maxLines="1" />
+            <TextClock android:id="@+id/widget_time_halo7"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                android:textSize="20sp" android:textStyle="bold" android:textColor="#FFFFFFFF" android:maxLines="1" />
+            <TextClock android:id="@+id/widget_time_halo8"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                android:textSize="20sp" android:textStyle="bold" android:textColor="#FFFFFFFF" android:maxLines="1" />
+
+            <TextClock
+                android:id="@+id/widget_header_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:format24Hour="HH:mm"
+                android:format12Hour="HH:mm"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FF212121"
+                android:maxLines="1" />
+        </FrameLayout>
+
+        <ImageView android:id="@+id/widget_header_day"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:scaleType="matrix" android:contentDescription="@null" />
+
+        <ImageView android:id="@+id/widget_header_date"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:scaleType="matrix" android:contentDescription="@null" />
+
+        <ImageView android:id="@+id/widget_header_count"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:scaleType="matrix" android:contentDescription="@null" />
+
+        <LinearLayout
+            android:id="@+id/widget_lock_rows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="4dp" />
+
+        <ImageView
+            android:id="@+id/widget_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scaleType="matrix"
+            android:contentDescription="@null" />
+    </LinearLayout>
+</FrameLayout>

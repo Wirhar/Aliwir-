@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Строка списка виджета.
-     ★ Время и заголовок рисуются с обводкой цвета фона (всегда 100%
-       непрозрачной, толщина = 6% от размера шрифта): текст рендерится
-       в Bitmap (WidgetTextBitmap) и показывается в ImageView.
-       Линия — как раньше, ImageView (не голый View). -->
+<!-- Строка задачи.
+     ★ Линия вынесена ИЗ горизонтального ряда в вертикальный корень:
+       внутри горизонтального LinearLayout match_parent отбирал всю ширину
+       у заголовка (0dp+weight) → строка вырождалась → ошибка в списке.
+     ★ Заголовок wrap_content, ширина ограничивается при рендере битмапа. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -29,20 +29,18 @@
 
         <ImageView
             android:id="@+id/widget_row_title"
-            android:layout_width="0dp"
-            android:layout_weight="1"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:scaleType="matrix"
             android:contentDescription="@null" />
-
-        <!-- Линия повторяет цвет времени (setColorFilter) -->
-        <ImageView
-            android:id="@+id/widget_row_line"
-            android:layout_width="match_parent"
-            android:layout_height="2dp"
-            android:scaleType="fitXY"
-            android:src="@drawable/widget_line_solid"
-            android:contentDescription="@null" />
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/widget_row_line"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_line_solid"
+        android:contentDescription="@null" />
 </LinearLayout>

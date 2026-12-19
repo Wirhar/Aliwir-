@@ -6,170 +6,471 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.util.TypedValue;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
 
 /**
- * Логика виджета ежедневника: сборка содержимого, настройки (вкл/выкл, размер,
- * тема, размер шрифта шапки).
+ * Логика виджета ежедневника.
  *
- * Виджет показывает задачи на текущий день в хронологическом порядке
- * (время + заголовок + подчёркивание; у повторяющихся задач линия штриховая).
- * Список внутри виджета прокручивается (RemoteViewsService-адаптер).
- * Тап по строке открывает именно эту задачу в ежедневнике.
- * Обновление происходит: при изменении событий (через CalendarSync.syncDiaryToCalendar),
- * при входе в ежедневник и по расписанию провайдера (раз в 30 минут).
- * Время в шапке идёт через TextClock — обновляется само, без пересборки виджета.
+ * ★ ПАЛИТРА (шкала 0..310):
+ *   0..9    — БЕЛЫЙ  (видимая полоса, а не один пиксель);
+ *   10..300 — радуга по порядку: оттенок 0°..290°
+ *             (красный → оранжевый → жёлтый → зелёный → голубой → синий → фиолетовый);
+ *   301..310 — ЧЁРНЫЙ (видимая полоса).
+ *   Дорожка рисуется прямоугольником (без скругления), иначе края срезаются
+ *   и сквозь них просвечивает фон — оба конца выглядели белыми.
+ *
+ * Два независимых бегунка (текст и фон) берут цвет из одной палитры.
+ * Прозрачность фона — отдельный ползунок, влияет только на подложку.
+ * Шапка: время = headerSize, день недели и дата = headerSize − 5;
+ * размер счётчика задач не меняется.
  */
 public final class DiaryWidgetUpdater {
 
-  /** Ключи настроек в aliwir_settings. */
+  // ---------- Ключи настроек ----------
   public static final String KEY_ENABLED = "diary_widget_enabled";
-  public static final String KEY_SIZE = "diary_widget_size";        // 0=компактный,1=средний,2=большой
-  public static final String KEY_THEME = "diary_widget_theme";      // 0=светлая,1=тёмная,2=акцентная,3=прозрачная
-  public static final String KEY_HEADER_SIZE = "diary_widget_header_size"; // размер шрифта шапки, sp
+  public static final String KEY_SIZE = "diary_widget_size";                 // legacy
+  public static final String KEY_THEME = "diary_widget_theme";               // legacy
+  public static final String KEY_HEADER_SIZE = "diary_widget_header_size";
+  public static final String KEY_BG_ALPHA = "diary_widget_bg_alpha";
+  public static final String KEY_TEXT_INDEX = "diary_widget_text_index";
+  public static final String KEY_BG_INDEX = "diary_widget_bg_index";
+  public static final String KEY_TEXT_HUE = "diary_widget_text_hue";         // legacy
+  public static final String KEY_BG_HUE = "diary_widget_bg_hue";             // legacy
+  /** ★ Версия шкалы палитры (2 = полосы белого/чёрного по краям). */
+  public static final String KEY_PALETTE_VER = "diary_widget_palette_ver";
+  private static final int PALETTE_VERSION = 2;
 
-  /** Максимум задач в зависимости от размера: S/M/L. */
-  private static final int[] MAX_ROWS = {4, 8, 12};
+  // ---------- ★ Палитра с полосами по краям ----------
+  /** Сколько шагов занимает белая полоса в начале. */
+  public static final int WHITE_BAND = 10;
+  public static final int RAINBOW_HUE_MAX = 290;
+  public static final int RAINBOW_STEPS = RAINBOW_HUE_MAX + 1;               // 291
+  public static final int RAINBOW_FIRST = WHITE_BAND;                        // 10
+  public static final int RAINBOW_LAST = RAINBOW_FIRST + RAINBOW_STEPS - 1;  // 300
+  /** Сколько шагов занимает чёрная полоса в конце. */
+  public static final int BLACK_BAND = 10;
+  public static final int BLACK_FIRST = RAINBOW_LAST + 1;                    // 301
+  public static final int PALETTE_MAX = RAINBOW_LAST + BLACK_BAND;           // 310
 
-  /** Цвета по темам: { фон(drawable), заголовок, время, второстепенный текст }. */
-  private static final int[] THEME_BG = {
-      R.drawable.widget_bg_light, R.drawable.widget_bg_dark,
-      R.drawable.widget_bg_accent, R.drawable.widget_bg_transparent };
-  private static final int[] THEME_TITLE = { 0xFF212121, 0xFFF2F2F2, 0xFFFFFFFF, 0xFFFFFFFF };
-  private static final int[] THEME_TIME = { 0xFF7A5CE0, 0xFFB39DDB, 0xFFFFD66B, 0xFF9FC8FF };
-  private static final int[] THEME_SUB = { 0xFF757575, 0xFF9E9E9E, 0xCCFFFFFF, 0xB3FFFFFF };
+  /** Совместимость: одиночные индексы-концы. */
+  public static final int PALETTE_WHITE_INDEX = 0;
+  public static final int PALETTE_BLACK_INDEX = PALETTE_MAX;
 
-  /** Штриховая линия-подчёркивание по темам (цвет совпадает с цветом времени). */
-  private static final int[] THEME_LINE_DASH = {
-      R.drawable.widget_line_dash_light, R.drawable.widget_line_dash_dark,
-      R.drawable.widget_line_dash_accent, R.drawable.widget_line_dash_transparent };
+  /** Опорные оттенки градиента дорожки. */
+  private static final float[] TRACK_HUES = { 0f, 60f, 120f, 180f, 240f, 290f };
+
+  public static final int TEXT_INDEX_DEFAULT = PALETTE_MAX;   // чёрный текст
+  public static final int BG_INDEX_DEFAULT = 0;               // белый фон
+
+  private static final int SUB_ALPHA = 0xB3;
+  public static final int IMPORTANT_TIME_COLOR = 0xFFE53935;
+
+  // ---------- Размеры шрифта шапки ----------
+  public static final int HEADER_SIZE_MIN = 20;
+  public static final int HEADER_SIZE_MAX = 60;
+  public static final int HEADER_SIZE_DEFAULT = 20;
+  public static final int HEADER_SUB_DELTA = 5;
+
+  // ---------- Прозрачность фона ----------
+  public static final int BG_ALPHA_MIN = 0;
+  public static final int BG_ALPHA_MAX = 100;
+  public static final int BG_ALPHA_DEFAULT = 100;
+
+  private static final int SCROLL_SAFETY_CAP = 200;
+  public static final boolean PROBE_HEADER_ONLY = false;
+
+  private static final int REQ_OPEN_DIARY = 1000;
+  private static final int REQ_OPEN_TASK = 1001;
 
   private static final String TAG = "DiaryWidgetUpdater";
 
-  private DiaryWidgetUpdater() {}
+  private DiaryWidgetUpdater() {
+  }
+
+  // ============================================================
+  // Палитра
+  // ============================================================
+
+  public static int clampIndex(int index) {
+    return Math.max(0, Math.min(PALETTE_MAX, index));
+  }
+
+  /** ★ 0..9 — белый, 10..300 — радуга, 301..310 — чёрный. */
+  public static int paletteColor(int index) {
+    int i = clampIndex(index);
+    if (i < RAINBOW_FIRST) return 0xFFFFFFFF;
+    if (i > RAINBOW_LAST) return 0xFF000000;
+    float hue = i - RAINBOW_FIRST;                       // 0..290
+    return Color.HSVToColor(new float[] { hue, 1f, 1f });
+  }
+
+  public static String colorName(int index) {
+    int i = clampIndex(index);
+    if (i < RAINBOW_FIRST) return "белый";
+    if (i > RAINBOW_LAST) return "чёрный";
+    float h = i - RAINBOW_FIRST;
+    if (h < 15) return "красный";
+    if (h < 45) return "оранжевый";
+    if (h < 70) return "жёлтый";
+    if (h < 100) return "салатовый";
+    if (h < 150) return "зелёный";
+    if (h < 195) return "голубой";
+    if (h < 250) return "синий";
+    if (h < 275) return "сине-фиолетовый";
+    return "фиолетовый";
+  }
+
+  /**
+   * ★ Цвета дорожки: белая полоса, спектр, чёрная полоса.
+   * Парные точки на одной позиции дают резкую границу (без размытия в белый).
+   */
+  public static int[] trackColors() {
+    int n = TRACK_HUES.length + 4;
+    int[] c = new int[n];
+    c[0] = 0xFFFFFFFF;
+    c[1] = 0xFFFFFFFF;
+    for (int i = 0; i < TRACK_HUES.length; i++) {
+      c[2 + i] = Color.HSVToColor(new float[] { TRACK_HUES[i], 1f, 1f });
+    }
+    c[n - 2] = 0xFF000000;
+    c[n - 1] = 0xFF000000;
+    return c;
+  }
+
+  /** Позиции точек: полосы белого/чёрного занимают свою реальную ширину. */
+  public static float[] trackPositions() {
+    int n = TRACK_HUES.length + 4;
+    float[] p = new float[n];
+    float whiteEnd = RAINBOW_FIRST / (float) PALETTE_MAX;
+    float blackStart = BLACK_FIRST / (float) PALETTE_MAX;
+    p[0] = 0f;
+    p[1] = whiteEnd;
+    for (int i = 0; i < TRACK_HUES.length; i++) {
+      p[2 + i] = whiteEnd + (TRACK_HUES[i] / RAINBOW_HUE_MAX) * (blackStart - whiteEnd);
+    }
+    p[n - 2] = blackStart;
+    p[n - 1] = 1f;
+    return p;
+  }
+
+  // ============================================================
+  // Настройки
+  // ============================================================
 
   private static SharedPreferences prefs(Context c) {
     return c.getSharedPreferences(SettingsActivity.PREFS, Context.MODE_PRIVATE);
   }
 
-  public static boolean isEnabled(Context c) { return prefs(c).getBoolean(KEY_ENABLED, true); }
+  public static boolean isEnabled(Context c) {
+    return prefs(c).getBoolean(KEY_ENABLED, true);
+  }
+
   public static void setEnabled(Context c, boolean v) {
     prefs(c).edit().putBoolean(KEY_ENABLED, v).apply();
+    MealseLogger.get(c, TAG).logState("enabled", String.valueOf(v));
   }
 
-  public static int getSize(Context c) { return clampSize(prefs(c).getInt(KEY_SIZE, 1)); }
+  public static int getSize(Context c) {
+    return Math.max(0, Math.min(2, prefs(c).getInt(KEY_SIZE, 1)));
+  }
+
   public static void setSize(Context c, int v) {
-    prefs(c).edit().putInt(KEY_SIZE, clampSize(v)).apply();
+    prefs(c).edit().putInt(KEY_SIZE, Math.max(0, Math.min(2, v))).apply();
   }
 
-  public static int getTheme(Context c) { return clampTheme(prefs(c).getInt(KEY_THEME, 0)); }
-  public static void setTheme(Context c, int v) {
-    prefs(c).edit().putInt(KEY_THEME, clampTheme(v)).apply();
+  public static int getTextIndex(Context c) {
+    ensureMigration(c);
+    return clampIndex(prefs(c).getInt(KEY_TEXT_INDEX, TEXT_INDEX_DEFAULT));
   }
 
-  /** Размер шрифта шапки (время, день недели, дата), sp. По умолчанию 20. */
-  public static int getHeaderSize(Context c) {
-    return Math.max(10, Math.min(30, prefs(c).getInt(KEY_HEADER_SIZE, 20)));
-  }
-  public static void setHeaderSize(Context c, int v) {
-    prefs(c).edit().putInt(KEY_HEADER_SIZE, Math.max(10, Math.min(30, v))).apply();
+  public static void setTextIndex(Context c, int index) {
+    prefs(c).edit().putInt(KEY_TEXT_INDEX, clampIndex(index)).apply();
+    MealseLogger.get(c, TAG).logState("textIndex",
+        clampIndex(index) + " (" + colorName(index) + ", " + hex(paletteColor(index)) + ")");
   }
 
-  private static int clampSize(int v) { return Math.max(0, Math.min(2, v)); }
-  private static int clampTheme(int v) { return Math.max(0, Math.min(3, v)); }
-
-  /** Цвета и ресурсы по теме — общие для виджета и фабрики списка. */
-  public static int titleColor(int theme) { return THEME_TITLE[clampTheme(theme)]; }
-  public static int timeColor(int theme) { return THEME_TIME[clampTheme(theme)]; }
-  public static int subColor(int theme) { return THEME_SUB[clampTheme(theme)]; }
-  public static int maxRows(Context c) { return MAX_ROWS[getSize(c)]; }
-  public static int lineDashDrawable(int theme) {
-    return THEME_LINE_DASH[clampTheme(theme)];
+  public static int getBgIndex(Context c) {
+    ensureMigration(c);
+    return clampIndex(prefs(c).getInt(KEY_BG_INDEX, BG_INDEX_DEFAULT));
   }
 
-  /** Обновить все экземпляры виджета на главном экране. */
-  public static void updateAll(Context context) {
-    try {
-      Context c = context.getApplicationContext();
-      AppWidgetManager mgr = AppWidgetManager.getInstance(c);
-      if (mgr == null) return;
-      int[] ids = mgr.getAppWidgetIds(new ComponentName(c, DiaryWidget.class));
-      if (ids == null || ids.length == 0) return;
-      for (int id : ids) {
-        RemoteViews views = buildViews(c, id);
-        mgr.updateAppWidget(id, views);
-        mgr.notifyAppWidgetViewDataChanged(id, R.id.widget_list);
-      }
-    } catch (Throwable t) {
-      MealseLogger.get(context, TAG).logError("updateAll", t);
+  public static void setBgIndex(Context c, int index) {
+    prefs(c).edit().putInt(KEY_BG_INDEX, clampIndex(index)).apply();
+    MealseLogger.get(c, TAG).logState("bgIndex",
+        clampIndex(index) + " (" + colorName(index) + ", " + hex(paletteColor(index)) + ")");
+  }
+
+  /** Миграция: оттенки → индексы, затем шкала v1 (0..292) → v2 (0..310). */
+  private static void ensureMigration(Context c) {
+    SharedPreferences p = prefs(c);
+
+    if (!p.contains(KEY_TEXT_INDEX) || !p.contains(KEY_BG_INDEX)) {
+      int text = p.contains(KEY_TEXT_HUE) ? hueToIndexV1(p.getInt(KEY_TEXT_HUE, 260)) : 292;
+      int bg = p.contains(KEY_BG_HUE) ? hueToIndexV1(p.getInt(KEY_BG_HUE, 230)) : 0;
+      p.edit().putInt(KEY_TEXT_INDEX, text).putInt(KEY_BG_INDEX, bg).apply();
+      MealseLogger.get(c, TAG).log("миграция оттенков → индексы v1: text=" + text + ", bg=" + bg);
+    }
+
+    if (p.getInt(KEY_PALETTE_VER, 1) < PALETTE_VERSION) {
+      int t = remapV1toV2(p.getInt(KEY_TEXT_INDEX, TEXT_INDEX_DEFAULT));
+      int b = remapV1toV2(p.getInt(KEY_BG_INDEX, BG_INDEX_DEFAULT));
+      p.edit().putInt(KEY_TEXT_INDEX, t).putInt(KEY_BG_INDEX, b)
+          .putInt(KEY_PALETTE_VER, PALETTE_VERSION).apply();
+      MealseLogger.get(c, TAG).log("миграция палитры v1→v2: text=" + t + ", bg=" + b);
     }
   }
 
-  /** Собирает содержимое виджета (шапка + прокручиваемый список задач). */
+  private static int hueToIndexV1(int hue) {
+    return Math.max(0, Math.min(RAINBOW_HUE_MAX, hue)) + 1;
+  }
+
+  /** v1: 0=белый, 1..291=радуга, 292=чёрный. */
+  private static int remapV1toV2(int old) {
+    if (old <= 0) return 0;
+    if (old >= 292) return PALETTE_MAX;
+    return clampIndex(old + WHITE_BAND - 1);
+  }
+
+  public static int getBgAlphaPercent(Context c) {
+    return clampAlpha(prefs(c).getInt(KEY_BG_ALPHA, BG_ALPHA_DEFAULT));
+  }
+
+  public static void setBgAlphaPercent(Context c, int percent) {
+    prefs(c).edit().putInt(KEY_BG_ALPHA, clampAlpha(percent)).apply();
+    MealseLogger.get(c, TAG).logState("bgAlpha", clampAlpha(percent) + "%");
+  }
+
+  public static int getHeaderSize(Context c) {
+    return clampHeader(prefs(c).getInt(KEY_HEADER_SIZE, HEADER_SIZE_DEFAULT));
+  }
+
+  public static void setHeaderSize(Context c, int v) {
+    prefs(c).edit().putInt(KEY_HEADER_SIZE, clampHeader(v)).apply();
+    MealseLogger.get(c, TAG).logState("headerSize", String.valueOf(clampHeader(v)));
+  }
+
+  public static int subHeaderSize(int headerSize) {
+    return Math.max(8, headerSize - HEADER_SUB_DELTA);
+  }
+
+  private static int clampHeader(int v) {
+    return Math.max(HEADER_SIZE_MIN, Math.min(HEADER_SIZE_MAX, v));
+  }
+
+  private static int clampAlpha(int v) {
+    return Math.max(BG_ALPHA_MIN, Math.min(BG_ALPHA_MAX, v));
+  }
+
+  // ============================================================
+  // Цвета
+  // ============================================================
+
+  public static int textColor(Context c) { return paletteColor(getTextIndex(c)); }
+  public static int bgColor(Context c) { return paletteColor(getBgIndex(c)); }
+  public static int subTextColor(Context c) { return (textColor(c) & 0x00FFFFFF) | (SUB_ALPHA << 24); }
+  public static int titleColor(Context c) { return textColor(c); }
+  public static int timeColor(Context c) { return textColor(c); }
+  public static int subColor(Context c) { return subTextColor(c); }
+
+  public static int eventTimeColor(DiaryEvent e, Context c) {
+    return (e != null && e.isImportant()) ? IMPORTANT_TIME_COLOR : timeColor(c);
+  }
+
+  public static int bgDrawable() { return R.drawable.widget_bg_light; }
+
+  public static int lineDrawable(boolean repeating) {
+    return repeating ? R.drawable.widget_line_dash : R.drawable.widget_line_solid;
+  }
+
+  public static int maxRows(Context c) { return SCROLL_SAFETY_CAP; }
+
+  public static String hex(int color) {
+    return String.format(Locale.US, "#%06X", 0xFFFFFF & color);
+  }
+
+  public static boolean isContrastRisky(Context c) {
+    double lt = luminance(textColor(c));
+    double lb = luminance(bgColor(c));
+    double ratio = (Math.max(lt, lb) + 0.05) / (Math.min(lt, lb) + 0.05);
+    return ratio < 3.0 || getBgAlphaPercent(c) < 30;
+  }
+
+  private static double luminance(int color) {
+    return 0.2126 * channel(Color.red(color))
+        + 0.7152 * channel(Color.green(color))
+        + 0.0722 * channel(Color.blue(color));
+  }
+
+  private static double channel(int v) {
+    double s = v / 255.0;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  }
+
+  // ---------- Совместимость ----------
+
+  /** @deprecated используйте {@link #getTextIndex(Context)}. */
+  @Deprecated
+  public static int getTextHue(Context c) {
+    int i = getTextIndex(c);
+    return (i < RAINBOW_FIRST || i > RAINBOW_LAST) ? 0 : i - RAINBOW_FIRST;
+  }
+
+  /** @deprecated используйте {@link #setTextIndex(Context, int)}. */
+  @Deprecated
+  public static void setTextHue(Context c, int hue) {
+    setTextIndex(c, hueToIndexV1(hue) + WHITE_BAND - 1);
+  }
+
+  /** @deprecated используйте {@link #getBgIndex(Context)}. */
+  @Deprecated
+  public static int getBgHue(Context c) {
+    int i = getBgIndex(c);
+    return (i < RAINBOW_FIRST || i > RAINBOW_LAST) ? 0 : i - RAINBOW_FIRST;
+  }
+
+  /** @deprecated используйте {@link #setBgIndex(Context, int)}. */
+  @Deprecated
+  public static void setBgHue(Context c, int hue) {
+    setBgIndex(c, hueToIndexV1(hue) + WHITE_BAND - 1);
+  }
+
+  /** @deprecated тем больше нет. */
+  @Deprecated public static int titleColor(int theme) { return 0xFF212121; }
+  /** @deprecated используйте {@link #timeColor(Context)}. */
+  @Deprecated public static int timeColor(int theme) { return 0xFF7A5CE0; }
+  /** @deprecated используйте {@link #subColor(Context)}. */
+  @Deprecated public static int subColor(int theme) { return 0xFF757575; }
+  /** @deprecated используйте {@link #bgDrawable()}. */
+  @Deprecated public static int bgDrawable(int theme) { return bgDrawable(); }
+  /** @deprecated используйте {@link #lineDrawable(boolean)}. */
+  @Deprecated public static int lineDashDrawable(int theme) { return R.drawable.widget_line_dash; }
+
+  // ============================================================
+  // Обновление
+  // ============================================================
+
+  public static void updateAll(Context context) {
+    MealseLogger log = MealseLogger.get(context, TAG);
+    try {
+      Context c = context.getApplicationContext();
+      AppWidgetManager mgr = AppWidgetManager.getInstance(c);
+      if (mgr == null) { log.warn("updateAll: AppWidgetManager == null"); return; }
+      int[] ids = mgr.getAppWidgetIds(new ComponentName(c, DiaryWidget.class));
+      if (ids == null || ids.length == 0) { log.log("updateAll: экземпляров виджета нет"); return; }
+      log.log("updateAll: ids=" + Arrays.toString(ids));
+      for (int id : ids) {
+        try {
+          RemoteViews views = buildViews(c, id);
+          mgr.updateAppWidget(id, views);
+          mgr.notifyAppWidgetViewDataChanged(id, R.id.widget_list);
+          log.log("updateAll: обновлён id=" + id);
+        } catch (Throwable t) {
+          log.logError("updateAll id=" + id, t);
+        }
+      }
+    } catch (Throwable t) {
+      log.logError("updateAll", t);
+    }
+  }
+
   public static RemoteViews buildViews(Context c, int appWidgetId) {
+    MealseLogger log = MealseLogger.get(c, TAG);
+
     boolean enabled = isEnabled(c);
-    int theme = getTheme(c);
-    int title = titleColor(theme);
-    int sub = subColor(theme);
+    int alphaPercent = getBgAlphaPercent(c);
+    int textColor = textColor(c);
+    int subColor = subColor(c);
+    int bgColor = bgColor(c);
     int headerSize = getHeaderSize(c);
+    int subSize = subHeaderSize(headerSize);
 
     RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.diary_widget);
-    views.setInt(R.id.widget_root, "setBackgroundResource", THEME_BG[theme]);
 
-    // Шапка: время (TextClock обновляется само), день недели, дата, счётчик задач
-    views.setTextColor(R.id.widget_header_time, title);
-    views.setTextColor(R.id.widget_header_day, sub);
-    views.setTextColor(R.id.widget_header_date, title);
-    views.setTextColor(R.id.widget_header_count, sub);
+    // Порядок важен: setImageViewResource сбрасывает alpha/colorFilter
+    views.setImageViewResource(R.id.widget_bg, bgDrawable());
+    views.setInt(R.id.widget_bg, "setColorFilter", bgColor);
+    views.setInt(R.id.widget_bg, "setImageAlpha", alphaPercent * 255 / 100);
+
+    views.setTextColor(R.id.widget_header_time, textColor);
+    views.setTextColor(R.id.widget_header_day, subColor);
+    views.setTextColor(R.id.widget_header_date, textColor);
+    views.setTextColor(R.id.widget_header_count, subColor);
+
     views.setTextViewTextSize(R.id.widget_header_time, TypedValue.COMPLEX_UNIT_SP, headerSize);
-    views.setTextViewTextSize(R.id.widget_header_day, TypedValue.COMPLEX_UNIT_SP, Math.max(8, headerSize - 6));
-    views.setTextViewTextSize(R.id.widget_header_date, TypedValue.COMPLEX_UNIT_SP, Math.max(8, headerSize - 6));
+    views.setTextViewTextSize(R.id.widget_header_day, TypedValue.COMPLEX_UNIT_SP, subSize);
+    views.setTextViewTextSize(R.id.widget_header_date, TypedValue.COMPLEX_UNIT_SP, subSize);
+    // размер счётчика задач не меняем — 12sp из разметки
 
-    views.setTextViewText(R.id.widget_header_day,
-        new SimpleDateFormat("EEEE", new Locale("ru")).format(new Date()));
-    views.setTextViewText(R.id.widget_header_date,
-        new SimpleDateFormat("d MMMM", new Locale("ru")).format(new Date()));
+    Locale ru = new Locale("ru");
+    Date now = new Date();
+    views.setTextViewText(R.id.widget_header_day, new SimpleDateFormat("EEEE", ru).format(now));
+    views.setTextViewText(R.id.widget_header_date, new SimpleDateFormat("d MMMM", ru).format(now));
 
     int count = 0;
     try {
       DiaryStorageManager sm = new DiaryStorageManager(c);
       count = sm.getEventCountForDate(DiaryDates.startOfDay(System.currentTimeMillis()));
       sm.close();
-    } catch (Throwable ignored) {}
-    views.setTextViewText(R.id.widget_header_count, enabled
-        ? count + " " + NotificationHelper.plural(count, "задача", "задачи", "задач")
-        : "");
+    } catch (Throwable t) {
+      log.logError("buildViews: чтение числа задач", t);
+    }
+    views.setTextViewText(R.id.widget_header_count,
+        enabled ? count + " " + NotificationHelper.plural(count, "задача", "задачи", "задач") : "");
 
-    // Тап по фону виджета → открыть ежедневник
-    views.setOnClickPendingIntent(R.id.widget_root,
-        openDiaryIntent(c, 1000, null));
+    views.setOnClickPendingIntent(R.id.widget_root, openDiaryIntent(c, REQ_OPEN_DIARY, false));
 
-    // Прокручиваемый список задач (адаптер из DiaryWidgetViewsService)
+    log.log("buildViews id=" + appWidgetId + ": text=" + hex(textColor)
+        + " (" + colorName(getTextIndex(c)) + "), bg=" + hex(bgColor)
+        + " (" + colorName(getBgIndex(c)) + "), alpha=" + alphaPercent
+        + "%, header=" + headerSize + "/" + subSize + ", enabled=" + enabled + ", count=" + count);
+
+    if (PROBE_HEADER_ONLY) {
+      views.setViewVisibility(R.id.widget_list, View.GONE);
+      views.setViewVisibility(R.id.widget_empty, View.GONE);
+      log.warn("buildViews: PROBE_HEADER_ONLY — список скрыт");
+      return views;
+    }
+
     Intent svc = new Intent(c, DiaryWidgetViewsService.class);
     svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
-    svc.setData(Uri.parse("widget://diary/" + appWidgetId));
+    svc.putExtra("text_color", textColor);
+    svc.putExtra("sub_color", subColor);
+    svc.putExtra("enabled", enabled);
+    // ★ цвета в URI: адаптер кэшируется по Intent.filterEquals(), без extras
+    svc.setData(Uri.parse("widget://diary/" + appWidgetId
+        + "/" + textColor + "/" + subColor + "/" + enabled));
+
     views.setRemoteAdapter(R.id.widget_list, svc);
-    views.setPendingIntentTemplate(R.id.widget_list, openDiaryIntent(c, 1001, null));
+    views.setPendingIntentTemplate(R.id.widget_list, openDiaryIntent(c, REQ_OPEN_TASK, true));
+
+    views.setViewVisibility(R.id.widget_list, View.VISIBLE);
     views.setEmptyView(R.id.widget_list, R.id.widget_empty);
-    views.setTextViewText(R.id.widget_empty, enabled
-        ? "Нет задач на сегодня"
-        : "Виджет выключен — включите в ежедневнике");
-    views.setTextColor(R.id.widget_empty, sub);
+    views.setTextViewText(R.id.widget_empty,
+        enabled ? "Нет задач на сегодня" : "Виджет выключен — включите в ежедневнике");
+    views.setTextColor(R.id.widget_empty, subColor);
+
     return views;
   }
 
-  /** PendingIntent на DiaryActivity (с задачей — через fill-in intent из адаптера). */
-  private static PendingIntent openDiaryIntent(Context c, int requestCode, String eventId) {
+  private static PendingIntent openDiaryIntent(Context c, int requestCode, boolean mutable) {
     Intent i = new Intent(c, DiaryActivity.class);
-    i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-    if (eventId != null) i.putExtra("open_event_id", eventId);
-    return PendingIntent.getActivity(c, requestCode, i,
-        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+        | Intent.FLAG_ACTIVITY_CLEAR_TOP
+        | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      flags |= mutable ? PendingIntent.FLAG_MUTABLE : PendingIntent.FLAG_IMMUTABLE;
+    }
+    return PendingIntent.getActivity(c, requestCode, i, flags);
   }
 }

@@ -11,14 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Служба адаптера прокручиваемого списка задач виджета ежедневника.
- * Отдаёт строки: время + заголовок + линия-подчёркивание (у повторяющихся
- * задач линия штриховая, цвет совпадает с цветом времени).
- * Тап по строке — fill-in intent, объединяется с PendingIntentTemplate
- * из DiaryWidgetUpdater и открывает именно эту задачу в ежедневнике.
+ * Служба адаптера прокручиваемого списка задач виджета ежедневника. Отдаёт строки: время + заголовок + линия-подчёркивание (у повторяющихся задач линия штриховая, цвет совпадает с цветом времени). Тап по строке — fill-in intent, объединяется с PendingIntentTemplate из DiaryWidgetUpdater и открывает именно эту задачу в ежедневнике.
  *
- * Все методы защищены от падений: любая ошибка внутри строки не должна
- * ломать весь виджет (иначе система показывает «Не удалось загрузить виджет»).
+ * Все методы защищены от падений: любая ошибка внутри строки не должна ломать весь виджет (иначе система показывает «Не удалось загрузить виджет»).
  */
 public class DiaryWidgetViewsService extends RemoteViewsService {
 
@@ -26,6 +21,7 @@ public class DiaryWidgetViewsService extends RemoteViewsService {
 
   @Override
   public RemoteViewsFactory onGetViewFactory(Intent intent) {
+    MealseLogger.get(getApplicationContext(), TAG).log("onGetViewFactory");
     return new DiaryRowFactory(getApplicationContext(), intent);
   }
 
@@ -37,9 +33,16 @@ public class DiaryWidgetViewsService extends RemoteViewsService {
     private List<DiaryEvent> events = new ArrayList<>();
     private boolean error = false;
 
+    private final int textColor, subColor;
+    private final boolean enabled;
+
     DiaryRowFactory(Context c, Intent intent) {
       this.c = c;
       this.appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
+      this.textColor = intent.getIntExtra("text_color", 0xFF212121);
+      this.subColor = intent.getIntExtra("sub_color", 0xFF757575);
+      this.enabled = intent.getBooleanExtra("enabled", true);
+      MealseLogger.get(c, TAG).log("factory params: text=" + textColor + ", enabled=" + enabled);
     }
 
     @Override
@@ -57,10 +60,12 @@ public class DiaryWidgetViewsService extends RemoteViewsService {
       }
       try {
         DiaryStorageManager sm = new DiaryStorageManager(c);
-        List<DiaryEvent> all = sm.getEventsForDate(DiaryDates.startOfDay(System.currentTimeMillis()));
+        List<DiaryEvent> all = sm
+            .getEventsForDate(DiaryDates.startOfDay(System.currentTimeMillis()));
         sm.close();
         int cap = DiaryWidgetUpdater.maxRows(c);
-        for (int i = 0; i < all.size() && i < cap; i++) events.add(all.get(i));
+        for (int i = 0; i < all.size() && i < cap; i++)
+          events.add(all.get(i));
       } catch (Throwable t) {
         error = true;
         MealseLogger.get(c, TAG).logError("onDataSetChanged", t);
@@ -74,7 +79,8 @@ public class DiaryWidgetViewsService extends RemoteViewsService {
 
     @Override
     public int getCount() {
-      if (error) return 1; // одна строка-заглушка об ошибке
+      if (error)
+        return 1; // одна строка-заглушка об ошибке
       return events.size(); // 0 → ListView показывает empty view
     }
 
@@ -95,45 +101,41 @@ public class DiaryWidgetViewsService extends RemoteViewsService {
 
     private RemoteViews buildRow(int position) {
       RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.diary_widget_row);
-      int theme = DiaryWidgetUpdater.getTheme(c);
 
       if (error) {
         row.setTextViewText(R.id.widget_row_time, "");
-        row.setTextViewText(R.id.widget_row_title, "Не удалось прочитать задачи — откройте ежедневник");
-        row.setTextColor(R.id.widget_row_title, DiaryWidgetUpdater.subColor(theme));
+        row.setTextViewText(R.id.widget_row_title,
+            "Не удалось прочитать задачи — откройте ежедневник");
+        row.setTextColor(R.id.widget_row_title, DiaryWidgetUpdater.subColor(c));
         row.setViewVisibility(R.id.widget_row_line, View.INVISIBLE);
         return row;
       }
+      if (position >= events.size())
+        return row;
 
-      if (position >= events.size()) return row;
       DiaryEvent e = events.get(position);
       if (e == null) {
-        // Виджет выключен
         row.setTextViewText(R.id.widget_row_time, "");
         row.setTextViewText(R.id.widget_row_title, "Виджет выключен — включите в ежедневнике");
-        row.setTextColor(R.id.widget_row_title, DiaryWidgetUpdater.subColor(theme));
+        row.setTextColor(R.id.widget_row_title, DiaryWidgetUpdater.subColor(c));
         row.setViewVisibility(R.id.widget_row_line, View.INVISIBLE);
         return row;
       }
 
+      // ★ цвета — из ползунков, без тем
+      int timeColor = DiaryWidgetUpdater.eventTimeColor(e, c);
       String time = e.getTime() == null ? "" : e.getTime();
-      int timeColor = e.isImportant() ? 0xFFE53935 : DiaryWidgetUpdater.timeColor(theme);
-
       row.setTextViewText(R.id.widget_row_time, time.isEmpty() ? "весь день" : time);
       row.setTextColor(R.id.widget_row_time, timeColor);
       row.setTextViewText(R.id.widget_row_title, e.getTitle() == null ? "" : e.getTitle());
-      row.setTextColor(R.id.widget_row_title, DiaryWidgetUpdater.titleColor(theme));
+      row.setTextColor(R.id.widget_row_title, DiaryWidgetUpdater.titleColor(c));
 
-      // Линия-подчёркивание: сплошная цветом времени; у повторяющихся — штриховая
+      // ★ линия всегда цвета времени; у повторяющихся — штриховая
+      row.setImageViewResource(R.id.widget_row_line,
+          DiaryWidgetUpdater.lineDrawable(e.isRepeating()));
+      row.setInt(R.id.widget_row_line, "setColorFilter", timeColor);
       row.setViewVisibility(R.id.widget_row_line, View.VISIBLE);
-      if (e.isRepeating()) {
-        row.setInt(R.id.widget_row_line, "setBackgroundResource",
-            DiaryWidgetUpdater.lineDashDrawable(theme));
-      } else {
-        row.setInt(R.id.widget_row_line, "setBackgroundColor", timeColor);
-      }
 
-      // Тап по строке → именно эта задача
       Intent fill = new Intent();
       fill.putExtra("open_event_id", e.getId());
       fill.putExtra("date", e.getDate());

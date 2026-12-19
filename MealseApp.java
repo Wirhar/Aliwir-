@@ -83,49 +83,70 @@ public class MealseApp extends Application {
    */
   private final Map<String, Long> recentlyEndedCalls = new HashMap<>();
 
-  @Override
-  public void onCreate() {
-    super.onCreate();
+  /** ★ true, если это выделенный процесс виджета (:widget). */
+  private static boolean sWidgetProcess = false;
 
-    MealseLogger.resetAll();
-
-    MealseLogger log = MealseLogger.get(this, "App");
-    log.log("════════════════════════════════════════════");
-    log.log("Mealse запущено");
-    log.log("SDK: " + Build.VERSION.SDK_INT);
-    log.log("Устройство: " + Build.MANUFACTURER + " " + Build.MODEL);
-    log.log("Log dir: " + MealseLogger.getLogDirPath(this));
-    log.log("════════════════════════════════════════════");
-
-    checkStoragePermission(log);
-    installCrashHandler();
-    MealseLogger.installCrashHandler(this);
-
-    try {
-      wifiDirectManager = new WifiDirectManager(this);
-      log.log("WifiDirectManager создан: supported=" + wifiDirectManager.isWifiDirectSupported());
-    } catch (Exception e) {
-      log.logError("Ошибка создания WifiDirectManager", e);
-      wifiDirectManager = null;
-    }
-
-    if (wifiDirectManager != null) {
-      subscribeToWifiDirectIncoming(log);
-    }
-
-    if (wifiDirectManager != null) {
-      try {
-        com.example.aliwir.WifiDirectFileServer.get(getApplicationContext());
-        log.log("WifiDirectFileServer запущен");
-      } catch (Exception e) {
-        log.logError("Ошибка запуска WifiDirectFileServer", e);
-      }
-    }
-
-    initMessenger(log);
-    MealseLogger.startLogcatCapture(this);
+  /** Для проверки в AliwirApp и других классах. */
+  public static boolean isWidgetProcess() {
+    return sWidgetProcess;
   }
 
+@Override
+public void onCreate() {
+  super.onCreate();
+
+  String proc = null;
+  try {
+    proc = getProcessName(); // Application.getProcessName(), API 28+
+  } catch (Throwable ignored) {
+  }
+  sWidgetProcess = proc != null && proc.endsWith(":widget");
+
+  // ★ Логгер инициализируется ОДИН раз на процесс
+  MealseLogger.resetAll();
+  MealseLogger log = MealseLogger.get(this, "App");
+  log.log("старт процесса: " + proc + (sWidgetProcess ? " (widget)" : " (main)"));
+
+  // ★ Crash-handler — в ОБОИХ процессах, строго один раз
+  installCrashHandler();
+  MealseLogger.installCrashHandler(this);
+
+  if (sWidgetProcess) {
+    log.log("widget process: без мессенджера, без WifiDirect, без logcat");
+    return;
+  }
+
+  log.log("════════════════════════════════════════════");
+  log.log("Mealse запущено");
+  log.log("SDK: " + Build.VERSION.SDK_INT);
+  log.log("Устройство: " + Build.MANUFACTURER + " " + Build.MODEL);
+  log.log("Log dir: " + MealseLogger.getLogDirPath(this));
+  log.log("════════════════════════════════════════════");
+
+  checkStoragePermission(log);
+
+  try {
+    wifiDirectManager = new WifiDirectManager(this);
+    log.log("WifiDirectManager создан: supported=" + wifiDirectManager.isWifiDirectSupported());
+  } catch (Exception e) {
+    log.logError("Ошибка создания WifiDirectManager", e);
+    wifiDirectManager = null;
+  }
+
+  if (wifiDirectManager != null) {
+    subscribeToWifiDirectIncoming(log);
+    try {
+      com.example.aliwir.WifiDirectFileServer.get(getApplicationContext());
+      log.log("WifiDirectFileServer запущен");
+    } catch (Exception e) {
+      log.logError("Ошибка запуска WifiDirectFileServer", e);
+    }
+  }
+
+  initMessenger(log);
+  MealseLogger.startLogcatCapture(this); // ★ только главный процесс
+}
+  
   // ============================================================
   // Инициализация мессенджера
   // ============================================================

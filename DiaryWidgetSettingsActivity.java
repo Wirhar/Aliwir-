@@ -5,84 +5,196 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageButton;
-import android.widget.RadioGroup;
+import android.widget.ImageView;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
 /**
- * Настройки виджета ежедневника (открывается из меню ежедневника → «📱 Виджет»):
- * включение/выключение, размер (число задач в списке), цветовая тема
- * (светлая/тёмная/акцентная/прозрачная), размер шрифта шапки,
- * кнопка «Добавить на главный экран» (requestPinAppWidget, Android 8+).
- * Любое изменение сразу применяется ко всем экземплярам виджета.
+ * Настройки виджета ежедневника.
+ *
+ * ★ Палитра вместо тем: две одинаковые шкалы «белый → радуга (красный…фиолетовый) → чёрный». Дорожка бегунка рисуется градиентом той же палитры, ползунок подкрашивается выбранным цветом, ниже — живой предпросмотр (прямоугольник фона + текст). Прозрачность фона — отдельный ползунок, применяется и к предпросмотру. Размер шрифта шапки — свободный ввод целого (минимум 20); день и дата на 5 sp меньше; размер счётчика задач не меняется.
  */
 public class DiaryWidgetSettingsActivity extends BaseActivity {
 
   private static final String TAG = "DiaryWidgetSettings";
 
   private Switch swEnabled;
-  private RadioGroup sizeGroup;
-  private RadioGroup themeGroup;
-  private TextView tvHeaderSize;
+  private SeekBar sbTextColor, sbBgColor, sbBgAlpha;
+  private TextView tvTextColor, tvBgColor, tvBgAlpha, tvContrastWarning;
+  private ImageView ivPreviewBg;
+  private TextView tvPreviewTime, tvPreviewDay, tvPreviewDate, tvPreviewCount;
+  private EditText etHeaderSize;
+  private TextView tvHeaderSizeHint;
+
+  private MealseLogger log;
   private boolean applying = false;
+
+  private android.graphics.drawable.GradientDrawable thumbText, thumbBg;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.diary_widget_settings);
+    log = MealseLogger.get(this, TAG);
+    log.log("onCreate");
 
     ImageButton back = findViewById(R.id.widget_settings_back);
-    if (back != null) back.setOnClickListener(v -> finish());
+    if (back != null)
+      back.setOnClickListener(v -> finish());
 
     swEnabled = findViewById(R.id.sw_widget_enabled);
-    sizeGroup = findViewById(R.id.widget_size_group);
-    themeGroup = findViewById(R.id.widget_theme_group);
-    tvHeaderSize = findViewById(R.id.tv_header_size);
+    sbTextColor = findViewById(R.id.sb_text_hue);
+    sbBgColor = findViewById(R.id.sb_bg_hue);
+    sbBgAlpha = findViewById(R.id.sb_bg_alpha);
+    tvTextColor = findViewById(R.id.tv_text_color);
+    tvBgColor = findViewById(R.id.tv_bg_color);
+    tvBgAlpha = findViewById(R.id.tv_bg_alpha);
+    tvContrastWarning = findViewById(R.id.tv_contrast_warning);
+    ivPreviewBg = findViewById(R.id.iv_preview_bg);
+    tvPreviewTime = findViewById(R.id.tv_preview_time);
+    tvPreviewDay = findViewById(R.id.tv_preview_day);
+    tvPreviewDate = findViewById(R.id.tv_preview_date);
+    tvPreviewCount = findViewById(R.id.tv_preview_count);
+    etHeaderSize = findViewById(R.id.et_header_size);
+    tvHeaderSizeHint = findViewById(R.id.tv_header_size_hint);
     Button addBtn = findViewById(R.id.btn_widget_add_home);
-    Button minus = findViewById(R.id.btn_header_size_minus);
-    Button plus = findViewById(R.id.btn_header_size_plus);
+    Button applySize = findViewById(R.id.btn_header_size_apply);
+
+    // ★ Дорожки-палитры рисуем программно (точный градиент белый→радуга→чёрный)
+    // ★ Дорожки-палитры + цветные ползунки с обводкой
+    setupPaletteBar(sbTextColor);
+    setupPaletteBar(sbBgColor);
 
     applyCurrentState();
     checkProviderRegistered();
 
-    if (addBtn != null) addBtn.setOnClickListener(v -> addToHomeScreen());
-
-    if (minus != null) {
-      minus.setOnClickListener(v -> changeHeaderSize(-1));
-    }
-    if (plus != null) {
-      plus.setOnClickListener(v -> changeHeaderSize(1));
-    }
+    if (addBtn != null)
+      addBtn.setOnClickListener(v -> addToHomeScreen());
 
     if (swEnabled != null) {
       swEnabled.setOnCheckedChangeListener((b, checked) -> {
-        if (applying) return;
+        if (applying)
+          return;
         DiaryWidgetUpdater.setEnabled(this, checked);
         DiaryWidgetUpdater.updateAll(this);
-        Toast.makeText(this, checked ? "Виджет включён" : "Виджет выключен", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, checked ? "Виджет включён" : "Виджет выключен", Toast.LENGTH_SHORT)
+            .show();
       });
     }
-    if (sizeGroup != null) {
-      sizeGroup.setOnCheckedChangeListener((g, id) -> {
-        if (applying) return;
-        int size = id == R.id.widget_size_s ? 0 : id == R.id.widget_size_l ? 2 : 1;
-        DiaryWidgetUpdater.setSize(this, size);
-        DiaryWidgetUpdater.updateAll(this);
+
+    // ---------- Цвет текста ----------
+    if (sbTextColor != null) {
+      sbTextColor.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        @Override
+        public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+          if (applying || !fromUser)
+            return;
+          DiaryWidgetUpdater.setTextIndex(DiaryWidgetSettingsActivity.this, p);
+          updateColorLabels();
+          updatePreview();
+          DiaryWidgetUpdater.updateAll(DiaryWidgetSettingsActivity.this);
+        }
+
+        @Override
+        public void onStartTrackingTouch(SeekBar sb) {
+        }
+
+        @Override
+        public void onStopTrackingTouch(SeekBar sb) {
+          log.log("textIndex → " + sb.getProgress() + " ("
+              + DiaryWidgetUpdater.colorName(sb.getProgress()) + ")");
+        }
       });
     }
-    if (themeGroup != null) {
-      themeGroup.setOnCheckedChangeListener((g, id) -> {
-        if (applying) return;
-        int theme = id == R.id.widget_theme_dark ? 1
-            : id == R.id.widget_theme_accent ? 2
-            : id == R.id.widget_theme_transparent ? 3 : 0;
-        DiaryWidgetUpdater.setTheme(this, theme);
-        DiaryWidgetUpdater.updateAll(this);
+
+    // ---------- Цвет фона ----------
+    if (sbBgColor != null) {
+      sbBgColor.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        @Override
+        public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+          if (applying || !fromUser)
+            return;
+          DiaryWidgetUpdater.setBgIndex(DiaryWidgetSettingsActivity.this, p);
+          updateColorLabels();
+          updatePreview();
+          DiaryWidgetUpdater.updateAll(DiaryWidgetSettingsActivity.this);
+        }
+
+        @Override
+        public void onStartTrackingTouch(SeekBar sb) {
+        }
+
+        @Override
+        public void onStopTrackingTouch(SeekBar sb) {
+          log.log("bgIndex → " + sb.getProgress() + " ("
+              + DiaryWidgetUpdater.colorName(sb.getProgress()) + ")");
+        }
+      });
+    }
+
+    // ---------- Прозрачность фона ----------
+    if (sbBgAlpha != null) {
+      sbBgAlpha.setMax(DiaryWidgetUpdater.BG_ALPHA_MAX);
+      sbBgAlpha.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        @Override
+        public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+          if (tvBgAlpha != null)
+            tvBgAlpha.setText("Прозрачность фона: " + p + " %");
+          if (applying || !fromUser)
+            return;
+          DiaryWidgetUpdater.setBgAlphaPercent(DiaryWidgetSettingsActivity.this, p);
+          updatePreview();
+          DiaryWidgetUpdater.updateAll(DiaryWidgetSettingsActivity.this);
+        }
+
+        @Override
+        public void onStartTrackingTouch(SeekBar sb) {
+        }
+
+        @Override
+        public void onStopTrackingTouch(SeekBar sb) {
+          log.log("bgAlpha → " + sb.getProgress() + "%");
+        }
+      });
+    }
+
+    // ---------- Размер шрифта шапки ----------
+    if (applySize != null)
+      applySize.setOnClickListener(v -> applyHeaderSizeFromInput());
+    if (etHeaderSize != null) {
+      etHeaderSize.setOnEditorActionListener((v, actionId, event) -> {
+        boolean done = actionId == EditorInfo.IME_ACTION_DONE
+            || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                && event.getAction() == KeyEvent.ACTION_DOWN);
+        if (done) {
+          applyHeaderSizeFromInput();
+          return true;
+        }
+        return false;
       });
     }
   }
@@ -90,110 +202,258 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
   @Override
   protected void onResume() {
     super.onResume();
-    applyCurrentState(); // настройки могли поменяться из другого экрана
+    applyCurrentState();
   }
 
-  /** Шаг размера шрифта шапки: −1 или +1 sp (диапазон 10–30). */
-  private void changeHeaderSize(int delta) {
-    if (applying) return;
-    int current = DiaryWidgetUpdater.getHeaderSize(this);
-    DiaryWidgetUpdater.setHeaderSize(this, current + delta);
-    applyHeaderSizeLabel();
-    DiaryWidgetUpdater.updateAll(this);
+  // ============================================================
+  // Дорожка-палитра
+  // ============================================================
+
+  /**
+   * ★ Дорожка = градиент палитры, нарисованный ПРЯМОУГОЛЬНИКОМ. Скругление (drawRoundRect с r = h/2) срезало края в прозрачность, и сквозь них просвечивал фон — оба конца выглядели белыми. Возвращает ползунок-кружок, чтобы белый/чёрный были видны.
+   */
+  private android.graphics.drawable.GradientDrawable setupPaletteBar(SeekBar sb) {
+    if (sb == null)
+      return null;
+    sb.setMax(DiaryWidgetUpdater.PALETTE_MAX);
+    android.graphics.drawable.GradientDrawable thumb = null;
+    try {
+      int w = 1024;
+      int h = dp(14);
+      Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+      Canvas canvas = new Canvas(bmp);
+      Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+      paint.setShader(new LinearGradient(0, 0, w, 0, DiaryWidgetUpdater.trackColors(),
+          DiaryWidgetUpdater.trackPositions(), Shader.TileMode.CLAMP));
+      canvas.drawRect(0, 0, w, h, paint); // ★ без скругления — края не срезаются
+
+      sb.setProgressDrawable(new BitmapDrawable(getResources(), bmp));
+      sb.setSplitTrack(false);
+      sb.setMinimumHeight(dp(28));
+
+      thumb = new android.graphics.drawable.GradientDrawable();
+      thumb.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+      thumb.setSize(dp(24), dp(24));
+      thumb.setStroke(dp(2), 0xFF808080); // обводка: виден и белый, и чёрный
+      thumb.setColor(0xFFFFFFFF);
+      sb.setThumb(thumb);
+      sb.setThumbOffset(dp(12));
+    } catch (Throwable t) {
+      log.logError("setupPaletteBar", t);
+    }
+    return thumb;
   }
 
-  private void applyHeaderSizeLabel() {
-    if (tvHeaderSize != null) {
-      tvHeaderSize.setText(DiaryWidgetUpdater.getHeaderSize(this) + " sp");
+  private void updateColorLabels() {
+    int ti = DiaryWidgetUpdater.getTextIndex(this);
+    int bi = DiaryWidgetUpdater.getBgIndex(this);
+    int tc = DiaryWidgetUpdater.paletteColor(ti);
+    int bc = DiaryWidgetUpdater.paletteColor(bi);
+
+    if (tvTextColor != null) {
+      tvTextColor.setText(
+          "Цвет текста: " + DiaryWidgetUpdater.colorName(ti) + "  " + DiaryWidgetUpdater.hex(tc));
+    }
+    if (tvBgColor != null) {
+      tvBgColor.setText(
+          "Цвет фона: " + DiaryWidgetUpdater.colorName(bi) + "  " + DiaryWidgetUpdater.hex(bc));
+    }
+    if (thumbText != null) {
+      thumbText.setColor(tc);
+    }
+    if (thumbBg != null) {
+      thumbBg.setColor(bc);
+    }
+    if (sbTextColor != null)
+      sbTextColor.invalidate();
+    if (sbBgColor != null)
+      sbBgColor.invalidate();
+  }
+
+  // ============================================================
+  // Подписи и предпросмотр
+  // ============================================================
+
+  private void updatePreview() {
+    int text = DiaryWidgetUpdater.textColor(this);
+    int sub = DiaryWidgetUpdater.subColor(this);
+    int bg = DiaryWidgetUpdater.bgColor(this);
+    int alphaPercent = DiaryWidgetUpdater.getBgAlphaPercent(this);
+    int headerSize = DiaryWidgetUpdater.getHeaderSize(this);
+    int subSize = DiaryWidgetUpdater.subHeaderSize(headerSize);
+
+    if (ivPreviewBg != null) {
+      ivPreviewBg.setImageResource(R.drawable.widget_preview_rect);
+      ivPreviewBg.setColorFilter(bg);
+      ivPreviewBg.setImageAlpha(alphaPercent * 255 / 100);
+    }
+    if (tvPreviewTime != null) {
+      tvPreviewTime.setTextColor(text);
+      tvPreviewTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, headerSize);
+    }
+    if (tvPreviewDay != null) {
+      tvPreviewDay.setTextColor(sub);
+      tvPreviewDay.setTextSize(TypedValue.COMPLEX_UNIT_SP, subSize);
+      tvPreviewDay.setText(new SimpleDateFormat("EEEE", new Locale("ru")).format(new Date()));
+    }
+    if (tvPreviewDate != null) {
+      tvPreviewDate.setTextColor(text);
+      tvPreviewDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, subSize);
+      tvPreviewDate.setText(new SimpleDateFormat("d MMMM", new Locale("ru")).format(new Date()));
+    }
+    if (tvPreviewCount != null) {
+      tvPreviewCount.setTextColor(sub); // размер счётчика не меняется — 12sp из разметки
+    }
+    if (tvContrastWarning != null) {
+      tvContrastWarning
+          .setVisibility(DiaryWidgetUpdater.isContrastRisky(this) ? View.VISIBLE : View.GONE);
     }
   }
 
-  /**
-   * Кнопка «Добавить на главный экран».
-   * requestPinAppWidget показывает системный диалог закрепления виджета;
-   * работает только из активного окна приложения и только если лончер
-   * поддерживает запрос закрепления. Иначе — понятная инструкция вручную.
-   */
+  // ============================================================
+  // Размер шрифта
+  // ============================================================
+
+  private void applyHeaderSizeFromInput() {
+    if (etHeaderSize == null)
+      return;
+    String raw = etHeaderSize.getText().toString().trim();
+    if (raw.isEmpty()) {
+      Toast.makeText(this,
+          "Введите целое число (минимум " + DiaryWidgetUpdater.HEADER_SIZE_MIN + ")",
+          Toast.LENGTH_SHORT).show();
+      return;
+    }
+    int value;
+    try {
+      value = Integer.parseInt(raw);
+    } catch (NumberFormatException e) {
+      Toast.makeText(this, "Только целые цифры", Toast.LENGTH_SHORT).show();
+      return;
+    }
+    if (value < DiaryWidgetUpdater.HEADER_SIZE_MIN) {
+      Toast.makeText(this, "Минимум " + DiaryWidgetUpdater.HEADER_SIZE_MIN + " sp",
+          Toast.LENGTH_SHORT).show();
+      value = DiaryWidgetUpdater.HEADER_SIZE_MIN;
+    }
+    if (value > DiaryWidgetUpdater.HEADER_SIZE_MAX) {
+      Toast.makeText(this,
+          "Максимум " + DiaryWidgetUpdater.HEADER_SIZE_MAX + " sp — значение ограничено",
+          Toast.LENGTH_SHORT).show();
+      value = DiaryWidgetUpdater.HEADER_SIZE_MAX;
+    }
+
+    DiaryWidgetUpdater.setHeaderSize(this, value);
+    DiaryWidgetUpdater.updateAll(this);
+    etHeaderSize.setText(String.valueOf(value));
+    etHeaderSize.setSelection(etHeaderSize.getText().length());
+    etHeaderSize.clearFocus();
+    hideKeyboard();
+    updateHeaderHint();
+    updatePreview();
+    log.log("headerSize → " + value);
+    Toast.makeText(this,
+        "Время " + value + " sp · день и дата " + DiaryWidgetUpdater.subHeaderSize(value) + " sp",
+        Toast.LENGTH_SHORT).show();
+  }
+
+  private void updateHeaderHint() {
+    if (tvHeaderSizeHint == null)
+      return;
+    int size = DiaryWidgetUpdater.getHeaderSize(this);
+    tvHeaderSizeHint.setText(
+        "Время: " + size + " sp · день недели и дата: " + DiaryWidgetUpdater.subHeaderSize(size)
+            + " sp (на " + DiaryWidgetUpdater.HEADER_SUB_DELTA + " меньше). Целое число, минимум "
+            + DiaryWidgetUpdater.HEADER_SIZE_MIN + ". Размер счётчика задач не меняется.");
+  }
+
+  // ============================================================
+  // Отражение сохранённых настроек
+  // ============================================================
+
+  private void applyCurrentState() {
+    applying = true;
+    try {
+      if (swEnabled != null)
+        swEnabled.setChecked(DiaryWidgetUpdater.isEnabled(this));
+      if (sbTextColor != null)
+        sbTextColor.setProgress(DiaryWidgetUpdater.getTextIndex(this));
+      if (sbBgColor != null)
+        sbBgColor.setProgress(DiaryWidgetUpdater.getBgIndex(this));
+
+      int alpha = DiaryWidgetUpdater.getBgAlphaPercent(this);
+      if (sbBgAlpha != null)
+        sbBgAlpha.setProgress(alpha);
+      if (tvBgAlpha != null)
+        tvBgAlpha.setText("Прозрачность фона: " + alpha + " %");
+
+      int size = DiaryWidgetUpdater.getHeaderSize(this);
+      if (etHeaderSize != null)
+        etHeaderSize.setText(String.valueOf(size));
+
+      updateHeaderHint();
+      updateColorLabels();
+      updatePreview();
+    } finally {
+      applying = false;
+    }
+  }
+
+  // ============================================================
+  // Добавление на рабочий стол
+  // ============================================================
+
   private void addToHomeScreen() {
     try {
       ComponentName provider = new ComponentName(this, DiaryWidget.class);
       AppWidgetManager mgr = AppWidgetManager.getInstance(this);
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mgr.isRequestPinAppWidgetSupported()) {
-        // После успешного закрепления провайдер получит APPWIDGET_UPDATE и сразу отрисуется
         Intent success = new Intent(this, DiaryWidget.class);
         success.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
         PendingIntent cb = PendingIntent.getBroadcast(this, 3001, success,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         mgr.requestPinAppWidget(provider, null, cb);
+        log.log("requestPinAppWidget отправлен");
       } else {
-        String appName;
-        try {
-          appName = getPackageManager().getApplicationLabel(getApplicationInfo()).toString();
-        } catch (Throwable t) {
-          appName = getPackageName();
-        }
-        Toast.makeText(this,
-            "Лончер не поддерживает автодобавление. Добавьте вручную: долгое нажатие "
-                + "на главном экране → «Виджеты» → «" + appName + "»",
-            Toast.LENGTH_LONG).show();
+        Toast
+            .makeText(this,
+                "Лончер не поддерживает автодобавление. Добавьте вручную: "
+                    + "долгое нажатие на главном экране → «Виджеты» → Aliwir",
+                Toast.LENGTH_LONG)
+            .show();
       }
     } catch (Throwable t) {
-      MealseLogger.get(this, TAG).logError("addToHomeScreen", t);
+      log.logError("addToHomeScreen", t);
     }
   }
 
-  /**
-   * Диагностика: зарегистрирован ли провайдер виджета и объявлена ли
-   * служба списка. Если служба не объявлена — виджет на экране покажет
-   * «Не удалось загрузить виджет» (списку неоткуда брать данные).
-   */
   private void checkProviderRegistered() {
     try {
       AppWidgetManager mgr = AppWidgetManager.getInstance(this);
       ComponentName me = new ComponentName(this, DiaryWidget.class);
       boolean registered = false;
       for (AppWidgetProviderInfo info : mgr.getInstalledProviders()) {
-        if (me.equals(info.provider)) { registered = true; break; }
+        if (me.equals(info.provider)) {
+          registered = true;
+          break;
+        }
       }
-      boolean serviceOk = getPackageManager().resolveService(
-          new Intent(this, DiaryWidgetViewsService.class), 0) != null;
+      boolean serviceOk = getPackageManager()
+          .resolveService(new Intent(this, DiaryWidgetViewsService.class), 0) != null;
       if (!registered) {
-        Toast.makeText(this,
-            "⚠️ Виджет ещё не виден системе. Перезагрузите телефон и/или переустановите приложение",
-            Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "⚠️ Виджет ещё не виден системе. Перезагрузите телефон "
+            + "и/или переустановите приложение", Toast.LENGTH_LONG).show();
       } else if (!serviceOk) {
-        Toast.makeText(this,
-            "❌ Служба списка виджета не объявлена в манифесте — добавьте <service> из ВИДЖЕТ.md (Правка 4)",
-            Toast.LENGTH_LONG).show();
-      } else {
-        Toast.makeText(this,
-            "✅ Виджет и служба списка зарегистрированы. Нажмите «Добавить на главный экран»",
-            Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "❌ Служба списка виджета не объявлена в манифесте", Toast.LENGTH_LONG)
+            .show();
       }
-      MealseLogger.get(this, TAG).log("provider registered=" + registered + ", service declared=" + serviceOk);
+      log.log("provider registered=" + registered + ", service declared=" + serviceOk);
     } catch (Throwable t) {
-      MealseLogger.get(this, TAG).logError("checkProviderRegistered", t);
+      log.logError("checkProviderRegistered", t);
     }
   }
 
-  /** Отражает сохранённые настройки (без перезапуска логики). */
-  private void applyCurrentState() {
-    applying = true;
-    try {
-      if (swEnabled != null) swEnabled.setChecked(DiaryWidgetUpdater.isEnabled(this));
-      if (sizeGroup != null) {
-        int size = DiaryWidgetUpdater.getSize(this);
-        sizeGroup.check(size == 0 ? R.id.widget_size_s : size == 2 ? R.id.widget_size_l : R.id.widget_size_m);
-      }
-      if (themeGroup != null) {
-        int theme = DiaryWidgetUpdater.getTheme(this);
-        themeGroup.check(theme == 1 ? R.id.widget_theme_dark
-            : theme == 2 ? R.id.widget_theme_accent
-            : theme == 3 ? R.id.widget_theme_transparent : R.id.widget_theme_light);
-      }
-      applyHeaderSizeLabel();
-    } finally {
-      applying = false;
-    }
+  private int dp(int v) {
+    return Math.round(v * getResources().getDisplayMetrics().density);
   }
 }

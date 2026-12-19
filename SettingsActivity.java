@@ -27,16 +27,9 @@ import android.widget.Toast;
 /**
  * Настройки: тема, название в шапке главной, разрешения, звук напоминаний, точные будильники.
  *
- * ★ Исправление «залипшего» разрешения: после двух отказов (или отключения тумблера
- * в системных настройках) системный диалог больше не показывается, и
- * requestPermissions() молча возвращает отказ. Теперь в этом состоянии переключатель
- * сразу ведёт на нужную страницу системных настроек — уведомления открываются
- * прямо на страницу «Уведомления» этого приложения.
+ * ★ Исправление «залипшего» разрешения: после двух отказов (или отключения тумблера в системных настройках) системный диалог больше не показывается, и requestPermissions() молча возвращает отказ. Теперь в этом состоянии переключатель сразу ведёт на нужную страницу системных настроек — уведомления открываются прямо на страницу «Уведомления» этого приложения.
  *
- * ★ Выбор мелодии напоминаний внутри приложения: строка «Звук напоминаний»
- * открывает системный выбор мелодии, выбранное сразу применяется к каналу
- * «Звуковые напоминания» (см. NotificationHelper). Ходить в системные настройки
- * ради мелодии больше не нужно.
+ * ★ Выбор мелодии напоминаний внутри приложения: строка «Звук напоминаний» открывает системный выбор мелодии, выбранное сразу применяется к каналу «Звуковые напоминания» (см. NotificationHelper). Ходить в системные настройки ради мелодии больше не нужно.
  */
 public class SettingsActivity extends BaseActivity {
 
@@ -68,6 +61,9 @@ public class SettingsActivity extends BaseActivity {
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.activity_settings);
+
+    // ★ Раздел разрешений
+    AppPermissions.render(this, findViewById(R.id.permissions_container));
 
     ImageButton back = findViewById(R.id.settings_btn_back);
     back.setOnClickListener(v -> finish());
@@ -131,7 +127,8 @@ public class SettingsActivity extends BaseActivity {
             PermissionHelper.openAppSettings(this);
           }
         } else {
-          Toast.makeText(this, "Отключите разрешение в системных настройках", Toast.LENGTH_LONG).show();
+          Toast.makeText(this, "Отключите разрешение в системных настройках", Toast.LENGTH_LONG)
+              .show();
           PermissionHelper.openAppSettings(this);
         }
       });
@@ -157,6 +154,7 @@ public class SettingsActivity extends BaseActivity {
     tvHeaderValue.setText(getHeaderTitle());
     updateLogPath();
     updateSoundValue();
+    AppPermissions.render(this, findViewById(R.id.permissions_container));
   }
 
   // ================= Тема =================
@@ -253,11 +251,7 @@ public class SettingsActivity extends BaseActivity {
   }
 
   /**
-   * ★ Единая логика через PermissionHelper:
-   *  - разрешение ещё не «запрещено навсегда» → системный диалог;
-   *  - запрещено навсегда (два отказа / отключено в настройках) → прямой переход
-   *    на страницу уведомлений этого приложения (для уведомлений)
-   *    или на страницу приложения (для остальных).
+   * ★ Единая логика через PermissionHelper: - разрешение ещё не «запрещено навсегда» → системный диалог; - запрещено навсегда (два отказа / отключено в настройках) → прямой переход на страницу уведомлений этого приложения (для уведомлений) или на страницу приложения (для остальных).
    */
   private void handlePermission(String perm) {
     PermissionHelper.Action action = PermissionHelper.plan(this, perm);
@@ -353,9 +347,10 @@ public class SettingsActivity extends BaseActivity {
   /** Выбор мелодии напоминаний внутри приложения, без походов в системные настройки. */
   private void onPickSound() {
     // Без разрешения на уведомления мелодия не прозвучит — сначала получаем разрешение
-    if (Build.VERSION.SDK_INT >= 33
-        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-      PermissionHelper.Action a = PermissionHelper.plan(this, Manifest.permission.POST_NOTIFICATIONS);
+    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
+        Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+      PermissionHelper.Action a = PermissionHelper.plan(this,
+          Manifest.permission.POST_NOTIFICATIONS);
       if (a == PermissionHelper.Action.REQUEST) {
         PermissionHelper.markAsked(this, Manifest.permission.POST_NOTIFICATIONS);
         requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_PERMS);
@@ -389,8 +384,7 @@ public class SettingsActivity extends BaseActivity {
   protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     super.onActivityResult(requestCode, resultCode, data);
     if (requestCode == REQ_RINGTONE) {
-      Uri picked = data != null
-          ? data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+      Uri picked = data != null ? data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
           : null;
       NotificationHelper.setReminderSound(this, picked); // null = «Без звука»
       updateSoundValue();

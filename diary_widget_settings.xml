@@ -269,6 +269,23 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
+            <!-- Межстрочный интервал строк шапки -->
+            <TextView
+                android:id="@+id/tv_header_spacing"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Интервал строк шапки: 0 dp"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <SeekBar
+                android:id="@+id/sb_header_spacing"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="40"
+                android:progress="20" />
+
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"

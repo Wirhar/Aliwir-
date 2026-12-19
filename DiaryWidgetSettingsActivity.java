@@ -525,43 +525,21 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
   // ============================================================
 
   private void addToLockScreen() {
-    log.log("addToLockScreen");
-
+    log.log("открыты настройки уведомлений напоминаний");
+    DiaryLockScreen.cleanup(this); // убрать остатки постоянной карточки
     if (!DiaryLockScreen.hasNotificationPermission(this)
         && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 3200);
-      return; // карточку включим в onRequestPermissionsResult
+      return;
     }
-
-    DiaryLockScreen.setEnabled(this, true); // ★ публикует ровно один раз, тихо
-
-    if (!DiaryLockScreen.hasNotificationPermission(this)) {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 3200);
-      }
-    }
-    DiaryLockScreen.update(this);
-    DiaryWidgetUpdater.updateAll(this);
-
-    // 2) Полноценный keyguard-виджет — если прошивка умеет
-    boolean keyguard = DiaryLockScreen.keyguardDeclared(this);
-    boolean modern = Build.VERSION.SDK_INT >= 36;
-
-    String msg = "✅ Карточка ежедневника включена — она появится на заблокированном экране "
-        + "среди уведомлений (живые часы + задачи дня).\n\n"
-        + "Разрешите показ содержимого уведомлений на экране блокировки: "
-        + "Настройки → Уведомления → Экран блокировки → «Показывать всё содержимое».\n\n"
-        + (keyguard ? "Провайдер объявлен как keyguard-виджет. "
-            : "⚠️ Система не приняла keyguard-категорию у провайдера. ")
-        + (modern
-            ? "Полноценные виджеты локскрина есть в Android 16 QPR2 и новее, но включаются "
-                + "в самой прошивке: Настройки → Экран блокировки (Display & touch → Lock display) "
-                + "→ Виджеты → добавьте «Ежедневник»."
-            : "На этой версии Android полноценные виджеты локскрина недоступны — "
-                + "работает вариант с карточкой.");
-
-    new android.app.AlertDialog.Builder(this).setTitle("Виджет на экране блокировки")
-        .setPositiveButton("Настройки канала", (d, w) -> DiaryLockScreen.openChannelSettings(this))
+    new android.app.AlertDialog.Builder(this).setTitle("Уведомления напоминаний")
+        .setMessage("Заменить системную заставку экрана блокировки нельзя.\n\n"
+            + "Напоминания приходят в назначенное время, показываются на заблокированном "
+            + "экране и смахиваются как обычные уведомления.\n\n"
+            + "В настройках канала включите «На экране блокировки» и разрешите "
+            + "показ содержимого уведомлений на заблокированном экране.")
+        .setPositiveButton("Настройки канала",
+            (d, w) -> NotificationHelper.openReminderChannelSettings(this))
         .setNeutralButton("Все уведомления",
             (d, w) -> DiaryLockScreen.openNotificationSettings(this))
         .setNegativeButton("Закрыть", null).show();

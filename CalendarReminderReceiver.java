@@ -28,8 +28,10 @@ public class CalendarReminderReceiver extends BroadcastReceiver {
     String source = intent.getStringExtra("source");
 
     log.log("reminder fired: id=" + eventId + ", title=" + title + ", source=" + source);
-    if (!hasSound) return;
-    if (title == null) title = "📅 Напоминание";
+    if (!hasSound)
+      return;
+    if (title == null)
+      title = "📅 Напоминание";
 
     // Автоперезапись повторяющихся событий дневника + планирование следующего повторения
     try {
@@ -51,47 +53,46 @@ public class CalendarReminderReceiver extends BroadcastReceiver {
     }
 
     String content = "⏰ " + title + " в " + (time != null ? time : "");
-    if (description != null && !description.isEmpty()) content += "\n📝 " + description;
+    if (description != null && !description.isEmpty())
+      content += "\n📝 " + description;
     showSoundNotification(context, title, content, eventId, reminderSound, source);
     NotificationHelper.updateLockScreenNotification(context);
   }
 
-  private void showSoundNotification(Context context, String title, String content,
-      String eventId, String reminderSound, String source) {
+  private void showSoundNotification(Context context, String title, String content, String eventId,
+      String reminderSound, String source) {
     MealseLogger log = MealseLogger.get(context, TAG);
-    NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-    if (nm == null) return;
+    NotificationManager nm = (NotificationManager) context
+        .getSystemService(Context.NOTIFICATION_SERVICE);
+    if (nm == null)
+      return;
     NotificationHelper.ensureChannels(context);
 
     Class<?> target = "diary".equals(source) ? DiaryActivity.class : CalendarActivity.class;
     Intent intent = new Intent(context, target);
     intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-    PendingIntent pi = PendingIntent.getActivity(context,
-        eventId != null ? eventId.hashCode() : 0, intent,
-        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    PendingIntent pi = PendingIntent.getActivity(context, eventId != null ? eventId.hashCode() : 0,
+        intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
     // ★ Канал выбирается по варианту звука события:
-    //   «Без звука» → беззвучный канал, иначе канал с выбранной в настройках мелодией.
-    //   На Android 8+ именно канал определяет звук; setSound() самого уведомления системой игнорируется.
+    // «Без звука» → беззвучный канал, иначе канал с выбранной в настройках мелодией.
+    // На Android 8+ именно канал определяет звук; setSound() самого уведомления системой игнорируется.
     String channelId = NotificationHelper.channelForSound(reminderSound);
-    NotificationCompat.Builder b = new NotificationCompat.Builder(context, channelId)
-        .setSmallIcon(android.R.drawable.ic_menu_today)
-        .setContentTitle("🔔 " + title)
-        .setContentText(content)
+    NotificationCompat.Builder b = new NotificationCompat.Builder(context,
+        NotificationHelper.SOUND_CHANNEL_ID).setSmallIcon(android.R.drawable.ic_menu_today)
+        .setContentTitle("🔔 " + title).setContentText(content)
         .setStyle(new NotificationCompat.BigTextStyle().bigText(content))
         .setPriority(NotificationCompat.PRIORITY_HIGH)
-        .setAutoCancel(true)
-        .setContentIntent(pi);
+        .setCategory(NotificationCompat.CATEGORY_ALARM)
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC) // ★ видно на локскрине
+        .setContentIntent(pi).setAutoCancel(true) // ★ смахивается и исчезает по тапу
+        .setOngoing(false) // ★ НЕ постоянное
+        .setOnlyAlertOnce(true).setShowWhen(true).setWhen(System.currentTimeMillis());
 
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      // До Android 8 звук задаётся для самого уведомления
-      if ("Без звука".equals(reminderSound)) {
-        b.setSound(null);
-      } else {
-        Uri uri = NotificationHelper.getReminderSound(context);
-        b.setSound(uri != null ? uri : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
-      }
-      b.setDefaults(Notification.DEFAULT_VIBRATE | Notification.DEFAULT_LIGHTS);
+    if ("Без звука".equals(reminderSound)) {
+      b.setSound(null);
+    } else {
+      b.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
     }
 
     int id = eventId != null ? eventId.hashCode() : (int) System.currentTimeMillis();

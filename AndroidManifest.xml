@@ -181,16 +181,7 @@
         <receiver
             android:name=".CalendarReminderReceiver"
             android:exported="false" />
-
-        <!-- ★ Восстановление карточки экрана блокировки после смахивания -->
-        <receiver
-            android:name=".DiaryLockScreenReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.example.aliwir.lock.REPOST" />
-            </intent-filter>
-        </receiver>
-
+        
         <!-- HTTP-сигналы/доставка (константы ACTION_SIGNAL использует MealseApp) -->
         <service
             android:name=".ServerService"

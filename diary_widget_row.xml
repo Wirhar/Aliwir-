@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Строка задачи виджета: время + заголовок, под ними линия-подчёркивание.
-     Цвет текста и линии задаётся программно по теме; у повторяющихся задач
-     линия штриховая (фоновые drawable widget_line_dash_*). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -29,8 +26,8 @@
         <TextView
             android:id="@+id/widget_row_title"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:layout_height="wrap_content"
             android:textSize="14sp"
             android:textColor="#FF212121"
             android:maxLines="1"
@@ -38,9 +35,12 @@
             android:layout_marginStart="6dp" />
     </LinearLayout>
 
-    <View
+    <!-- ★ ImageView вместо голого View: гарантированно разрешён в RemoteViews -->
+    <ImageView
         android:id="@+id/widget_row_line"
         android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#337A5CE0" />
+        android:layout_height="2dp"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_line_solid"
+        android:contentDescription="@null" />
 </LinearLayout>

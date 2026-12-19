@@ -43,12 +43,13 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
   private static final String TAG = "DiaryWidgetSettings";
 
   private Switch swEnabled;
-  private SeekBar sbTextColor, sbBgColor, sbBgAlpha;
+  private SeekBar sbTextColor, sbBgColor, sbBgAlpha, sbHeaderSpacing;
   private TextView tvTextColor, tvBgColor, tvBgAlpha, tvContrastWarning;
   private ImageView ivPreviewBg;
   private ImageView ivPreviewTime, ivPreviewDay, ivPreviewDate, ivPreviewCount;
   private EditText etHeaderSize;
   private TextView tvHeaderSizeHint;
+  private TextView tvHeaderSpacing;
 
   private MealseLogger log;
   private boolean applying = false;
@@ -81,6 +82,8 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
     ivPreviewCount = findViewById(R.id.iv_preview_count);
     etHeaderSize = findViewById(R.id.et_header_size);
     tvHeaderSizeHint = findViewById(R.id.tv_header_size_hint);
+    tvHeaderSpacing = findViewById(R.id.tv_header_spacing);
+    sbHeaderSpacing = findViewById(R.id.sb_header_spacing);
     Button addBtn = findViewById(R.id.btn_widget_add_home);
     Button applySize = findViewById(R.id.btn_header_size_apply);
 
@@ -197,6 +200,38 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
         return false;
       });
     }
+
+    // ---------- Межстрочный интервал шапки ----------
+    if (sbHeaderSpacing != null && tvHeaderSpacing != null) {
+      sbHeaderSpacing.setMax(DiaryWidgetUpdater.HEADER_SPACING_MAX
+          - DiaryWidgetUpdater.HEADER_SPACING_MIN);
+      sbHeaderSpacing.setProgress(DiaryWidgetUpdater.getHeaderSpacing(this)
+          - DiaryWidgetUpdater.HEADER_SPACING_MIN);
+      tvHeaderSpacing.setText("Интервал строк шапки: "
+          + DiaryWidgetUpdater.getHeaderSpacing(this) + " dp");
+      sbHeaderSpacing.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        @Override
+        public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+          if (fromUser)
+            DiaryWidgetUpdater.setHeaderSpacing(DiaryWidgetSettingsActivity.this,
+                progress + DiaryWidgetUpdater.HEADER_SPACING_MIN);
+          if (tvHeaderSpacing != null)
+            tvHeaderSpacing.setText("Интервал строк шапки: "
+                + DiaryWidgetUpdater.getHeaderSpacing(DiaryWidgetSettingsActivity.this) + " dp");
+          updatePreview();
+        }
+
+        @Override
+        public void onStartTrackingTouch(SeekBar sb) {
+        }
+
+        @Override
+        public void onStopTrackingTouch(SeekBar sb) {
+          log.log("headerSpacing → "
+              + (sb.getProgress() + DiaryWidgetUpdater.HEADER_SPACING_MIN) + " dp");
+        }
+      });
+    }
   }
 
   @Override
@@ -281,6 +316,12 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
     int alphaPercent = DiaryWidgetUpdater.getBgAlphaPercent(this);
     int headerSize = DiaryWidgetUpdater.getHeaderSize(this);
     int subSize = DiaryWidgetUpdater.subHeaderSize(headerSize);
+    int dateSize = Math.max(8, subSize - DiaryWidgetUpdater.HEADER_SUB_DELTA);
+
+    // ★ межстрочный интервал: тот же, что и в виджете (встроен в битмапы,
+    // может быть отрицательным — строки сближаются без обрезки букв)
+    int spacingPx = (int) (DiaryWidgetUpdater.getHeaderSpacing(this)
+        * getResources().getDisplayMetrics().density);
 
     if (ivPreviewBg != null) {
       ivPreviewBg.setImageResource(R.drawable.widget_preview_rect);
@@ -291,12 +332,13 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
     int bgOutline = DiaryWidgetUpdater.outlineColor(this);
     putPreviewText(ivPreviewTime,
         new SimpleDateFormat("HH:mm", new Locale("ru")).format(new Date()),
-        text, headerSize, true, bgOutline);
+        text, headerSize, true, bgOutline, 0);
     putPreviewText(ivPreviewDay, new SimpleDateFormat("EEEE", new Locale("ru")).format(new Date()),
-        sub, subSize, false, bgOutline);
+        sub, subSize, false, bgOutline, spacingPx);
     putPreviewText(ivPreviewDate, new SimpleDateFormat("d MMMM", new Locale("ru")).format(new Date()),
-        text, subSize, false, bgOutline);
-    putPreviewText(ivPreviewCount, "3 задачи", sub, DiaryWidgetUpdater.COUNT_SP, false, bgOutline);
+        text, dateSize, false, bgOutline, spacingPx);
+    putPreviewText(ivPreviewCount, "3 задачи", sub, DiaryWidgetUpdater.COUNT_SP, false, bgOutline,
+        spacingPx);
 
     if (tvContrastWarning != null) {
       tvContrastWarning
@@ -304,11 +346,13 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
     }
   }
 
-  /** ★ Предпросмотр: текст с обводкой через тот же рендер, что и в виджете. */
+  /** ★ Предпросмотр: текст с обводкой через тот же рендер, что и в виджете.
+   *  spacingPx — коррекция межстрочного интервала (px, может быть отрицательной). */
   private void putPreviewText(ImageView iv, String text, int fillColor, float sizeSp,
-      boolean bold, int bgOutline) {
+      boolean bold, int bgOutline, int spacingPx) {
     if (iv == null) return;
-    Bitmap bmp = WidgetTextBitmap.render(this, text, sizeSp, fillColor, bgOutline, bold, 0);
+    Bitmap bmp = WidgetTextBitmap.render(this, text, sizeSp, fillColor, bgOutline, bold, 0,
+        spacingPx);
     if (bmp != null) iv.setImageBitmap(bmp);
   }
 
@@ -364,8 +408,10 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
       return;
     int size = DiaryWidgetUpdater.getHeaderSize(this);
     tvHeaderSizeHint.setText(
-        "Время: " + size + " sp · день недели и дата: " + DiaryWidgetUpdater.subHeaderSize(size)
-            + " sp (на " + DiaryWidgetUpdater.HEADER_SUB_DELTA + " меньше). Целое число, минимум "
+        "Время: " + size + " sp · день недели: " + DiaryWidgetUpdater.subHeaderSize(size)
+            + " sp (на " + DiaryWidgetUpdater.HEADER_SUB_DELTA + " меньше) · дата: "
+            + Math.max(8, DiaryWidgetUpdater.subHeaderSize(size) - DiaryWidgetUpdater.HEADER_SUB_DELTA)
+            + " sp (на 10 меньше). Целое число, минимум "
             + DiaryWidgetUpdater.HEADER_SIZE_MIN + ". Размер счётчика задач не меняется.");
   }
 
@@ -392,6 +438,12 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
       int size = DiaryWidgetUpdater.getHeaderSize(this);
       if (etHeaderSize != null)
         etHeaderSize.setText(String.valueOf(size));
+      if (sbHeaderSpacing != null)
+        sbHeaderSpacing.setProgress(DiaryWidgetUpdater.getHeaderSpacing(this)
+            - DiaryWidgetUpdater.HEADER_SPACING_MIN);
+      if (tvHeaderSpacing != null)
+        tvHeaderSpacing.setText("Интервал строк шапки: "
+            + DiaryWidgetUpdater.getHeaderSpacing(this) + " dp");
 
       updateHeaderHint();
       updateColorLabels();

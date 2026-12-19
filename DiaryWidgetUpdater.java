@@ -38,7 +38,10 @@ import java.util.Locale;
  *
  * Два независимых бегунка (текст и фон) берут цвет из одной палитры.
  * Прозрачность фона — отдельный ползунок, влияет только на подложку.
- * Шапка: время = headerSize, день недели и дата = headerSize − 5;
+ * Шапка: время = headerSize, день недели = headerSize − HEADER_SUB_DELTA,
+ * дата = headerSize − 2×HEADER_SUB_DELTA;
+ * межстрочный интервал строк шапки — отдельная настройка (0..40 dp,
+ * задаётся отступом сверху у строк день/дата/счётчик).
  * размер счётчика задач не меняется.
  */
 public final class DiaryWidgetUpdater {
@@ -93,9 +96,17 @@ public final class DiaryWidgetUpdater {
 
   // ---------- Размеры шрифта шапки ----------
   public static final int HEADER_SIZE_MIN = 20;
-  public static final int HEADER_SIZE_MAX = 60;
+  public static final int HEADER_SIZE_MAX = 80;
   public static final int HEADER_SIZE_DEFAULT = 20;
-  public static final int HEADER_SUB_DELTA = 5;
+  public static final int HEADER_SUB_DELTA = 17; // шаг разницы шрифтов
+
+  // ---------- ★ Межстрочный интервал шапки ----------
+  /** Ключ настроек: интервал между строками шапки, dp. */
+  public static final String KEY_HEADER_SPACING = "diary_widget_header_spacing";
+  /** Диапазон интервала: 0 = как раньше; минус — плотнее стандартного. */
+  public static final int HEADER_SPACING_MIN = -20;
+  public static final int HEADER_SPACING_MAX = 20;
+  public static final int HEADER_SPACING_DEFAULT = 0;
 
   // ---------- Прозрачность фона ----------
   public static final int BG_ALPHA_MIN = 0;
@@ -275,6 +286,18 @@ public final class DiaryWidgetUpdater {
     MealseLogger.get(c, TAG).logState("headerSize", String.valueOf(clampHeader(v)));
   }
 
+  /** Интервал между строками шапки (dp). */
+  public static int getHeaderSpacing(Context c) {
+    int v = prefs(c).getInt(KEY_HEADER_SPACING, HEADER_SPACING_DEFAULT);
+    return Math.max(HEADER_SPACING_MIN, Math.min(HEADER_SPACING_MAX, v));
+  }
+
+  public static void setHeaderSpacing(Context c, int v) {
+    v = Math.max(HEADER_SPACING_MIN, Math.min(HEADER_SPACING_MAX, v));
+    prefs(c).edit().putInt(KEY_HEADER_SPACING, v).apply();
+    MealseLogger.get(c, TAG).logState("headerSpacing", String.valueOf(v));
+  }
+
   public static int subHeaderSize(int headerSize) {
     return Math.max(8, headerSize - HEADER_SUB_DELTA);
   }
@@ -409,6 +432,12 @@ public final class DiaryWidgetUpdater {
     int bgColor = bgColor(c);
     int headerSize = getHeaderSize(c);
     int subSize = subHeaderSize(headerSize);
+    // дата всегда на HEADER_SUB_DELTA меньше дня недели
+    // (день = headerSize − DELTA, дата = headerSize − 2×DELTA)
+    int dateSize = Math.max(8, subSize - HEADER_SUB_DELTA);
+    // ★ межстрочный интервал: доп. отступ сверху у строк шапки, dp → px
+    int spacingPx = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP,
+        getHeaderSpacing(c), c.getResources().getDisplayMetrics());
 
     RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.diary_widget);
 
@@ -441,14 +470,16 @@ public final class DiaryWidgetUpdater {
     Locale ru = new Locale("ru");
     Date now = new Date();
 
-    // ★ Остальной текст шапки — Bitmap с обводкой цвета фона
+    // ★ Остальной текст шапки — Bitmap с обводкой цвета фона;
+    // интервал встроен прямо в битмап (может быть отрицательным —
+    // строки сближаются без обрезки букв, см. WidgetTextBitmap)
     putBitmapText(views, c, R.id.widget_header_day,
-        new SimpleDateFormat("EEEE", ru).format(now), subColor, subSize, false, 0);
+        new SimpleDateFormat("EEEE", ru).format(now), subColor, subSize, false, 0, spacingPx);
     putBitmapText(views, c, R.id.widget_header_date,
-        new SimpleDateFormat("d MMMM", ru).format(now), textColor, subSize, false, 0);
+        new SimpleDateFormat("d MMMM", ru).format(now), textColor, dateSize, false, 0, spacingPx);
     putBitmapText(views, c, R.id.widget_header_count,
         enabled ? count + " " + NotificationHelper.plural(count, "задача", "задачи", "задач") : "",
-        subColor, COUNT_SP, false, 0);
+        subColor, COUNT_SP, false, 0, spacingPx);
 
     views.setOnClickPendingIntent(R.id.widget_root, openDiaryIntent(c, REQ_OPEN_DIARY, false));
 
@@ -457,7 +488,8 @@ public final class DiaryWidgetUpdater {
     log.log("buildViews id=" + appWidgetId + ": text=" + hex(textColor)
         + " (" + colorName(getTextIndex(c)) + "), bg=" + hex(bgColor)
         + " (" + colorName(getBgIndex(c)) + "), alpha=" + alphaPercent
-        + "%, header=" + headerSize + "/" + subSize + ", enabled=" + enabled + ", count=" + count);
+        + "%, header=" + headerSize + "/" + subSize + "/" + dateSize
+        + ", spacing=" + getHeaderSpacing(c) + "dp, enabled=" + enabled + ", count=" + count);
 
     if (PROBE_HEADER_ONLY) {
       views.setViewVisibility(R.id.widget_list, View.GONE);
@@ -488,7 +520,7 @@ public final class DiaryWidgetUpdater {
         ? Math.max(40, widgetWidthPx - (int) WidgetTextBitmap.dpToPx(c, 26)) : 0;
     putBitmapText(views, c, R.id.widget_empty,
         enabled ? "Нет задач на сегодня" : "Виджет выключен — включите в ежедневнике",
-        subColor, EMPTY_SP, false, emptyMax);
+        subColor, EMPTY_SP, false, emptyMax, 0);
 
     return views;
   }
@@ -520,10 +552,12 @@ public final class DiaryWidgetUpdater {
   }
 
   /** Рисует текст с обводкой в Bitmap и показывает его в ImageView. */
+  /** Рендер текста в Bitmap; spacingPx — коррекция межстрочного интервала (px,
+   *  может быть отрицательной — см. WidgetTextBitmap.render). */
   private static void putBitmapText(RemoteViews views, Context c, int viewId, String text,
-      int fillColor, float sizeSp, boolean bold, int maxWidthPx) {
+      int fillColor, float sizeSp, boolean bold, int maxWidthPx, int spacingPx) {
     Bitmap bmp = WidgetTextBitmap.render(c, text, sizeSp, fillColor,
-        outlineColor(c), bold, maxWidthPx);
+        outlineColor(c), bold, maxWidthPx, spacingPx);
     if (bmp != null) {
       views.setImageViewBitmap(viewId, bmp);
     }

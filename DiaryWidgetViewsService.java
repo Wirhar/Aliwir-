@@ -12,13 +12,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Служба адаптера прокручиваемого списка задач виджета ежедневника. Отдаёт строки: время + заголовок + линия-подчёркивание (у повторяющихся задач линия штриховая, цвет совпадает с цветом времени). Тап по строке — fill-in intent, объединяется с PendingIntentTemplate из DiaryWidgetUpdater и открывает именно эту задачу в ежедневнике.
- *
- * Все методы защищены от падений: любая ошибка внутри строки не должна ломать весь виджет (иначе система показывает «Не удалось загрузить виджет»).
+ * Строки задач виджета.
+ * ★ Ни один путь не отдаёт null/битый RemoteViews: getLoadingView и аварийная
+ *   строка всегда валидны — иначе лончер рисует «не удалось добавить виджет».
+ * ★ Ширина битмапов ограничена (заголовок не может быть бесконечным).
  */
 public class DiaryWidgetViewsService extends RemoteViewsService {
 
   private static final String TAG = "DiaryWidgetViews";
+  /** Жёсткий предел ширины битмапа строки, px. */
+  private static final int MAX_BITMAP_PX = 2048;
 
   @Override
   public RemoteViewsFactory onGetViewFactory(Intent intent) {
@@ -26,32 +29,36 @@ public class DiaryWidgetViewsService extends RemoteViewsService {
     return new DiaryRowFactory(getApplicationContext(), intent);
   }
 
-  /** Фабрика строк списка виджета. */
   public static class DiaryRowFactory implements RemoteViewsService.RemoteViewsFactory {
 
     private final Context c;
     private final int appWidgetId;
-    private List<DiaryEvent> events = new ArrayList<>();
+    private final int textColor, subColor, outlineColor, rowWidthPx;
+    private final boolean enabled;
+    private final List<DiaryEvent> events = new ArrayList<>();
     private boolean error = false;
 
-    private final int textColor, subColor, bgOutline;
-    private final int rowWidthPx;
-    private final boolean enabled;
-
-    DiaryRowFactory(Context c, Intent intent) {
+    DiaryRowFactory(Context c, Intent i) {
       this.c = c;
-      this.appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
-      this.textColor = intent.getIntExtra("text_color", 0xFF212121);
-      this.subColor = intent.getIntExtra("sub_color", 0xFF757575);
-      this.bgOutline = intent.getIntExtra("bg_color", 0xFFFFFFFF);
-      this.rowWidthPx = intent.getIntExtra("row_width_px", 0);
-      this.enabled = intent.getBooleanExtra("enabled", true);
-      MealseLogger.get(c, TAG).log("factory params: text=" + textColor + ", bg=" + bgOutline
-        + ", width=" + rowWidthPx + ", enabled=" + enabled);
+      this.appWidgetId = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
+      this.textColor = i.getIntExtra("text_color", 0xFF000000);
+      this.subColor = i.getIntExtra("sub_color", 0xFF444444);
+      this.outlineColor = i.getIntExtra("bg_color", 0xFFFFFFFF);
+      int w = i.getIntExtra("row_width_px", 0);
+      if (w <= 0) {
+        int screen = c.getResources().getDisplayMetrics().widthPixels;
+        w = Math.max((int) WidgetTextBitmap.dpToPx(c, 140),
+            screen - (int) WidgetTextBitmap.dpToPx(c, 40));
+      }
+      this.rowWidthPx = Math.min(w, MAX_BITMAP_PX);
+      this.enabled = i.getBooleanExtra("enabled", true);
+      MealseLogger.get(c, TAG).log("factory params: id=" + appWidgetId
+          + ", width=" + rowWidthPx + ", enabled=" + enabled
+          + ", text=" + DiaryWidgetUpdater.hex(textColor)
+          + ", outline=" + DiaryWidgetUpdater.hex(outlineColor));
     }
 
-    @Override
-    public void onCreate() {
+    @Override public void onCreate() {
       MealseLogger.get(c, TAG).log("factory created, widgetId=" + appWidgetId);
     }
 
@@ -59,18 +66,13 @@ public class DiaryWidgetViewsService extends RemoteViewsService {
     public void onDataSetChanged() {
       error = false;
       events.clear();
-      if (!DiaryWidgetUpdater.isEnabled(c)) {
-        events.add(null); // заглушка «виджет выключен»
-        return;
-      }
+      if (!enabled) { events.add(null); return; }
       try {
         DiaryStorageManager sm = new DiaryStorageManager(c);
-        List<DiaryEvent> all = sm
-            .getEventsForDate(DiaryDates.startOfDay(System.currentTimeMillis()));
+        List<DiaryEvent> all = sm.getEventsForDate(DiaryDates.startOfDay(System.currentTimeMillis()));
         sm.close();
         int cap = DiaryWidgetUpdater.maxRows(c);
-        for (int i = 0; i < all.size() && i < cap; i++)
-          events.add(all.get(i));
+        for (int k = 0; k < all.size() && k < cap; k++) events.add(all.get(k));
         MealseLogger.get(c, TAG).log("onDataSetChanged OK, rows=" + events.size());
       } catch (Throwable t) {
         error = true;
@@ -78,92 +80,58 @@ public class DiaryWidgetViewsService extends RemoteViewsService {
       }
     }
 
-    @Override
-    public void onDestroy() {
-      events.clear();
-    }
+    @Override public void onDestroy() { events.clear(); }
 
-    @Override
-    public int getCount() {
-      if (error)
-        return 1; // одна строка-заглушка об ошибке
-      return events.size(); // 0 → ListView показывает empty view
-    }
+    @Override public int getCount() { return error ? 1 : events.size(); }
 
     @Override
     public RemoteViews getViewAt(int position) {
       try {
-        return buildRow(position);
+        RemoteViews r = buildRow(position);
+        if (r != null) return r;
       } catch (Throwable t) {
-        // Никогда не роняем фабрику — показываем безопасную пустую строку
         MealseLogger.get(c, TAG).logError("getViewAt pos=" + position, t);
-        RemoteViews safe = new RemoteViews(c.getPackageName(), R.layout.diary_widget_row);
-        putText(safe, R.id.widget_row_time, "", 0, DiaryWidgetUpdater.ROW_TIME_SP, false, 0);
-        putText(safe, R.id.widget_row_title, "", 0, DiaryWidgetUpdater.ROW_TITLE_SP, false, 0);
-        safe.setViewVisibility(R.id.widget_row_line, View.INVISIBLE);
-        return safe;
       }
+      return messageRow(" ");
     }
 
+    /** ★ Не null: пустая, но валидная строка для состояния загрузки. */
+    @Override
+    public RemoteViews getLoadingView() { return messageRow(" "); }
 
-    /** ★ Максимальная ширина заголовка в px (для многоточия). 0 — неизвестна. */
-    private int maxTitlePx() {
-      if (rowWidthPx <= 0) return 0;
-      int pad = (int) WidgetTextBitmap.dpToPx(c, 24);   // 12dp × 2 (поля виджета)
-      int timeCol = (int) WidgetTextBitmap.dpToPx(c, 58);
-      int gap = (int) WidgetTextBitmap.dpToPx(c, 6);
-      return Math.max(40, rowWidthPx - pad - timeCol - gap - 8);
-    }
+    @Override public int getViewTypeCount() { return 1; }
+    @Override public long getItemId(int position) { return position; }
+    @Override public boolean hasStableIds() { return false; }
 
-    /** ★ Максимальная ширина времени в px. */
-    private int maxTimePx() {
-      return (int) WidgetTextBitmap.dpToPx(c, 72);
-    }
-
-    /** ★ Рисует текст с обводкой цвета фона (всегда непрозрачной) в ImageView строки. */
-    private void putText(RemoteViews row, int viewId, String text, int fillColor,
-        float sizeSp, boolean bold, int maxWidthPx) {
-      Bitmap bmp = WidgetTextBitmap.render(c, text, sizeSp, fillColor, bgOutline, bold, maxWidthPx);
-      if (bmp != null) {
-        row.setImageViewBitmap(viewId, bmp);
-      }
-    }
+    // ------------------------------------------------------------
 
     private RemoteViews buildRow(int position) {
-      RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.diary_widget_row);
-
-      if (error) {
-        putText(row, R.id.widget_row_time, "", 0, DiaryWidgetUpdater.ROW_TIME_SP, false, 0);
-        putText(row, R.id.widget_row_title,
-            "Не удалось прочитать задачи — откройте ежедневник",
-            DiaryWidgetUpdater.subColor(c), DiaryWidgetUpdater.ROW_TITLE_SP, false, maxTitlePx());
-        row.setViewVisibility(R.id.widget_row_line, View.INVISIBLE);
-        return row;
-      }
-      if (position >= events.size())
-        return row;
-
+      if (error) return messageRow("Не удалось прочитать задачи");
+      if (position < 0 || position >= events.size()) return messageRow(" ");
       DiaryEvent e = events.get(position);
-      if (e == null) {
-        putText(row, R.id.widget_row_time, "", 0, DiaryWidgetUpdater.ROW_TIME_SP, false, 0);
-        putText(row, R.id.widget_row_title, "Виджет выключен — включите в ежедневнике",
-            DiaryWidgetUpdater.subColor(c), DiaryWidgetUpdater.ROW_TITLE_SP, false, maxTitlePx());
-        row.setViewVisibility(R.id.widget_row_line, View.INVISIBLE);
-        return row;
-      }
+      if (e == null) return messageRow("Виджет выключен — включите в ежедневнике");
 
-      // ★ цвета — из ползунков, без тем; текст рисуется с обводкой цвета фона
-      int timeColor = DiaryWidgetUpdater.eventTimeColor(e, c);
-      String time = e.getTime() == null ? "" : e.getTime();
-      putText(row, R.id.widget_row_time, time.isEmpty() ? "весь день" : time,
-          timeColor, DiaryWidgetUpdater.ROW_TIME_SP, false, maxTimePx());
-      putText(row, R.id.widget_row_title, e.getTitle() == null ? "" : e.getTitle(),
-          DiaryWidgetUpdater.titleColor(c), DiaryWidgetUpdater.ROW_TITLE_SP, false, maxTitlePx());
+      RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.diary_widget_row);
+      int tc = DiaryWidgetUpdater.eventTimeColor(e, c);
+      String time = (e.getTime() == null || e.getTime().isEmpty()) ? "весь день" : e.getTime();
+      String title = e.getTitle() == null ? "" : e.getTitle();
 
-      // ★ линия всегда цвета времени; у повторяющихся — штриховая
+      Bitmap tb = WidgetTextBitmap.render(c, time, DiaryWidgetUpdater.ROW_TIME_SP,
+          tc, outlineColor, false, 0, 0);
+      if (tb == null) return messageRow(title);
+      row.setImageViewBitmap(R.id.widget_row_time, tb);
+
+      int gap = (int) WidgetTextBitmap.dpToPx(c, 34);
+      int titleMax = Math.max((int) WidgetTextBitmap.dpToPx(c, 40),
+          Math.min(MAX_BITMAP_PX, rowWidthPx - tb.getWidth() - gap));
+      Bitmap nb = WidgetTextBitmap.render(c, title.isEmpty() ? " " : title,
+          DiaryWidgetUpdater.ROW_TITLE_SP, textColor, outlineColor, false, titleMax, 0);
+      if (nb == null) return messageRow(title);
+      row.setImageViewBitmap(R.id.widget_row_title, nb);
+
       row.setImageViewResource(R.id.widget_row_line,
           DiaryWidgetUpdater.lineDrawable(e.isRepeating()));
-      row.setInt(R.id.widget_row_line, "setColorFilter", timeColor);
+      row.setInt(R.id.widget_row_line, "setColorFilter", tc);
       row.setViewVisibility(R.id.widget_row_line, View.VISIBLE);
 
       Intent fill = new Intent();
@@ -173,24 +141,23 @@ public class DiaryWidgetViewsService extends RemoteViewsService {
       return row;
     }
 
-    @Override
-    public RemoteViews getLoadingView() {
-      return null; // используется загрузочная вёрстка системы
-    }
-
-    @Override
-    public int getViewTypeCount() {
-      return 1;
-    }
-
-    @Override
-    public long getItemId(int position) {
-      return position;
-    }
-
-    @Override
-    public boolean hasStableIds() {
-      return false;
+    /** Строка-сообщение без линии (аварийная / выключено / загрузка). */
+    private RemoteViews messageRow(String text) {
+      try {
+        RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.diary_widget_row);
+        Bitmap sp = WidgetTextBitmap.render(c, " ", DiaryWidgetUpdater.ROW_TIME_SP,
+            subColor, outlineColor, false, 0, 0);
+        if (sp != null) row.setImageViewBitmap(R.id.widget_row_time, sp);
+        Bitmap tb = WidgetTextBitmap.render(c, text == null || text.isEmpty() ? " " : text,
+            DiaryWidgetUpdater.ROW_TITLE_SP, subColor, outlineColor, false,
+            Math.min(MAX_BITMAP_PX, rowWidthPx), 0);
+        if (tb != null) row.setImageViewBitmap(R.id.widget_row_title, tb);
+        row.setViewVisibility(R.id.widget_row_line, View.INVISIBLE);
+        return row;
+      } catch (Throwable t) {
+        MealseLogger.get(c, TAG).logError("messageRow", t);
+        return new RemoteViews(c.getPackageName(), R.layout.diary_widget_row);
+      }
     }
   }
 }

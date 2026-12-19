@@ -85,6 +85,7 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
     tvHeaderSpacing = findViewById(R.id.tv_header_spacing);
     sbHeaderSpacing = findViewById(R.id.sb_header_spacing);
     Button addBtn = findViewById(R.id.btn_widget_add_home);
+    Button addLockBtn = findViewById(R.id.btn_widget_add_lock);
     Button applySize = findViewById(R.id.btn_header_size_apply);
 
     // ★ Дорожки-палитры рисуем программно (точный градиент белый→радуга→чёрный)
@@ -97,6 +98,9 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
 
     if (addBtn != null)
       addBtn.setOnClickListener(v -> addToHomeScreen());
+
+    if (addLockBtn != null)
+      addLockBtn.setOnClickListener(v -> addToLockScreen());
 
     if (swEnabled != null) {
       swEnabled.setOnCheckedChangeListener((b, checked) -> {
@@ -203,12 +207,12 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
 
     // ---------- Межстрочный интервал шапки ----------
     if (sbHeaderSpacing != null && tvHeaderSpacing != null) {
-      sbHeaderSpacing.setMax(DiaryWidgetUpdater.HEADER_SPACING_MAX
-          - DiaryWidgetUpdater.HEADER_SPACING_MIN);
-      sbHeaderSpacing.setProgress(DiaryWidgetUpdater.getHeaderSpacing(this)
-          - DiaryWidgetUpdater.HEADER_SPACING_MIN);
-      tvHeaderSpacing.setText("Интервал строк шапки: "
-          + DiaryWidgetUpdater.getHeaderSpacing(this) + " dp");
+      sbHeaderSpacing
+          .setMax(DiaryWidgetUpdater.HEADER_SPACING_MAX - DiaryWidgetUpdater.HEADER_SPACING_MIN);
+      sbHeaderSpacing.setProgress(
+          DiaryWidgetUpdater.getHeaderSpacing(this) - DiaryWidgetUpdater.HEADER_SPACING_MIN);
+      tvHeaderSpacing
+          .setText("Интервал строк шапки: " + DiaryWidgetUpdater.getHeaderSpacing(this) + " dp");
       sbHeaderSpacing.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
         @Override
         public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
@@ -227,8 +231,8 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
 
         @Override
         public void onStopTrackingTouch(SeekBar sb) {
-          log.log("headerSpacing → "
-              + (sb.getProgress() + DiaryWidgetUpdater.HEADER_SPACING_MIN) + " dp");
+          log.log("headerSpacing → " + (sb.getProgress() + DiaryWidgetUpdater.HEADER_SPACING_MIN)
+              + " dp");
         }
       });
     }
@@ -331,12 +335,13 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
     // ★ Предпросмотр рисуется тем же рендером, что и виджет: с обводкой цвета фона
     int bgOutline = DiaryWidgetUpdater.outlineColor(this);
     putPreviewText(ivPreviewTime,
-        new SimpleDateFormat("HH:mm", new Locale("ru")).format(new Date()),
-        text, headerSize, true, bgOutline, 0);
+        new SimpleDateFormat("HH:mm", new Locale("ru")).format(new Date()), text, headerSize, true,
+        bgOutline, 0);
     putPreviewText(ivPreviewDay, new SimpleDateFormat("EEEE", new Locale("ru")).format(new Date()),
         sub, subSize, false, bgOutline, spacingPx);
-    putPreviewText(ivPreviewDate, new SimpleDateFormat("d MMMM", new Locale("ru")).format(new Date()),
-        text, dateSize, false, bgOutline, spacingPx);
+    putPreviewText(ivPreviewDate,
+        new SimpleDateFormat("d MMMM", new Locale("ru")).format(new Date()), text, dateSize, false,
+        bgOutline, spacingPx);
     putPreviewText(ivPreviewCount, "3 задачи", sub, DiaryWidgetUpdater.COUNT_SP, false, bgOutline,
         spacingPx);
 
@@ -346,14 +351,17 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
     }
   }
 
-  /** ★ Предпросмотр: текст с обводкой через тот же рендер, что и в виджете.
-   *  spacingPx — коррекция межстрочного интервала (px, может быть отрицательной). */
-  private void putPreviewText(ImageView iv, String text, int fillColor, float sizeSp,
-      boolean bold, int bgOutline, int spacingPx) {
-    if (iv == null) return;
+  /**
+   * ★ Предпросмотр: текст с обводкой через тот же рендер, что и в виджете. spacingPx — коррекция межстрочного интервала (px, может быть отрицательной).
+   */
+  private void putPreviewText(ImageView iv, String text, int fillColor, float sizeSp, boolean bold,
+      int bgOutline, int spacingPx) {
+    if (iv == null)
+      return;
     Bitmap bmp = WidgetTextBitmap.render(this, text, sizeSp, fillColor, bgOutline, bold, 0,
         spacingPx);
-    if (bmp != null) iv.setImageBitmap(bmp);
+    if (bmp != null)
+      iv.setImageBitmap(bmp);
   }
 
   // ============================================================
@@ -407,12 +415,13 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
     if (tvHeaderSizeHint == null)
       return;
     int size = DiaryWidgetUpdater.getHeaderSize(this);
-    tvHeaderSizeHint.setText(
-        "Время: " + size + " sp · день недели: " + DiaryWidgetUpdater.subHeaderSize(size)
+    tvHeaderSizeHint
+        .setText("Время: " + size + " sp · день недели: " + DiaryWidgetUpdater.subHeaderSize(size)
             + " sp (на " + DiaryWidgetUpdater.HEADER_SUB_DELTA + " меньше) · дата: "
-            + Math.max(8, DiaryWidgetUpdater.subHeaderSize(size) - DiaryWidgetUpdater.HEADER_SUB_DELTA)
-            + " sp (на 10 меньше). Целое число, минимум "
-            + DiaryWidgetUpdater.HEADER_SIZE_MIN + ". Размер счётчика задач не меняется.");
+            + Math.max(8,
+                DiaryWidgetUpdater.subHeaderSize(size) - DiaryWidgetUpdater.HEADER_SUB_DELTA)
+            + " sp (на 10 меньше). Целое число, минимум " + DiaryWidgetUpdater.HEADER_SIZE_MIN
+            + ". Размер счётчика задач не меняется.");
   }
 
   // ============================================================
@@ -439,11 +448,11 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
       if (etHeaderSize != null)
         etHeaderSize.setText(String.valueOf(size));
       if (sbHeaderSpacing != null)
-        sbHeaderSpacing.setProgress(DiaryWidgetUpdater.getHeaderSpacing(this)
-            - DiaryWidgetUpdater.HEADER_SPACING_MIN);
+        sbHeaderSpacing.setProgress(
+            DiaryWidgetUpdater.getHeaderSpacing(this) - DiaryWidgetUpdater.HEADER_SPACING_MIN);
       if (tvHeaderSpacing != null)
-        tvHeaderSpacing.setText("Интервал строк шапки: "
-            + DiaryWidgetUpdater.getHeaderSpacing(this) + " dp");
+        tvHeaderSpacing
+            .setText("Интервал строк шапки: " + DiaryWidgetUpdater.getHeaderSpacing(this) + " dp");
 
       updateHeaderHint();
       updateColorLabels();
@@ -509,5 +518,73 @@ public class DiaryWidgetSettingsActivity extends BaseActivity {
 
   private int dp(int v) {
     return Math.round(v * getResources().getDisplayMetrics().density);
+  }
+
+  // ============================================================
+  // ★ Добавление на экран блокировки
+  // ============================================================
+
+  private void addToLockScreen() {
+    log.log("addToLockScreen");
+
+    if (!DiaryLockScreen.hasNotificationPermission(this)
+        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 3200);
+      return; // карточку включим в onRequestPermissionsResult
+    }
+
+    DiaryLockScreen.setEnabled(this, true); // ★ публикует ровно один раз, тихо
+
+    if (!DiaryLockScreen.hasNotificationPermission(this)) {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 3200);
+      }
+    }
+    DiaryLockScreen.update(this);
+    DiaryWidgetUpdater.updateAll(this);
+
+    // 2) Полноценный keyguard-виджет — если прошивка умеет
+    boolean keyguard = DiaryLockScreen.keyguardDeclared(this);
+    boolean modern = Build.VERSION.SDK_INT >= 36;
+
+    String msg = "✅ Карточка ежедневника включена — она появится на заблокированном экране "
+        + "среди уведомлений (живые часы + задачи дня).\n\n"
+        + "Разрешите показ содержимого уведомлений на экране блокировки: "
+        + "Настройки → Уведомления → Экран блокировки → «Показывать всё содержимое».\n\n"
+        + (keyguard ? "Провайдер объявлен как keyguard-виджет. "
+            : "⚠️ Система не приняла keyguard-категорию у провайдера. ")
+        + (modern
+            ? "Полноценные виджеты локскрина есть в Android 16 QPR2 и новее, но включаются "
+                + "в самой прошивке: Настройки → Экран блокировки (Display & touch → Lock display) "
+                + "→ Виджеты → добавьте «Ежедневник»."
+            : "На этой версии Android полноценные виджеты локскрина недоступны — "
+                + "работает вариант с карточкой.");
+
+    new android.app.AlertDialog.Builder(this).setTitle("Виджет на экране блокировки")
+        .setMessage(msg).setPositiveButton("Настройки блокировки", (d, w) -> {
+          if (!DiaryLockScreen.openLockScreenWidgetSettings(this)) {
+            DiaryLockScreen.openNotificationSettings(this);
+          }
+        })
+        .setNeutralButton("Настройки уведомлений",
+            (d, w) -> DiaryLockScreen.openNotificationSettings(this))
+        .setNegativeButton("Закрыть", null).show();
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int requestCode, String[] permissions,
+      int[] grantResults) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    if (requestCode == 3200) {
+      boolean granted = grantResults.length > 0
+          && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+      log.log("POST_NOTIFICATIONS granted=" + granted);
+      if (granted)
+        DiaryLockScreen.setEnabled(this, true);
+      else
+        Toast
+            .makeText(this, "Без разрешения на уведомления карточка не появится", Toast.LENGTH_LONG)
+            .show();
+    }
   }
 }

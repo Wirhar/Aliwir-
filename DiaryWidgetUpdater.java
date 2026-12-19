@@ -20,29 +20,18 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
 
+import android.appwidget.AppWidgetProviderInfo;
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Логика виджета ежедневника.
  *
- * ★ ПАЛИТРА (шкала 0..310):
- *   0..9    — БЕЛЫЙ  (видимая полоса, а не один пиксель);
- *   10..300 — радуга по порядку: оттенок 0°..290°
- *             (красный → оранжевый → жёлтый → зелёный → голубой → синий → фиолетовый);
- *   301..310 — ЧЁРНЫЙ (видимая полоса).
- *   Дорожка рисуется прямоугольником (без скругления), иначе края срезаются
- *   и сквозь них просвечивает фон — оба конца выглядели белыми.
+ * ★ ПАЛИТРА (шкала 0..310): 0..9 — БЕЛЫЙ (видимая полоса, а не один пиксель); 10..300 — радуга по порядку: оттенок 0°..290° (красный → оранжевый → жёлтый → зелёный → голубой → синий → фиолетовый); 301..310 — ЧЁРНЫЙ (видимая полоса). Дорожка рисуется прямоугольником (без скругления), иначе края срезаются и сквозь них просвечивает фон — оба конца выглядели белыми.
  *
- * ★ ОБВОДКА ТЕКСТА: цвет обводки = цвет фона виджета, но обводка ВСЕГДА
- *   100% непрозрачная (ползунок «Прозрачность фона» действует только на
- *   подложку). Толщина — 6% от размера шрифта: обводка облегает буквы
- *   и цифры, не выходя за их пределы. Реализация — WidgetTextBitmap.
+ * ★ ОБВОДКА ТЕКСТА: цвет обводки = цвет фона виджета, но обводка ВСЕГДА 100% непрозрачная (ползунок «Прозрачность фона» действует только на подложку). Толщина — 6% от размера шрифта: обводка облегает буквы и цифры, не выходя за их пределы. Реализация — WidgetTextBitmap.
  *
- * Два независимых бегунка (текст и фон) берут цвет из одной палитры.
- * Прозрачность фона — отдельный ползунок, влияет только на подложку.
- * Шапка: время = headerSize, день недели = headerSize − HEADER_SUB_DELTA,
- * дата = headerSize − 2×HEADER_SUB_DELTA;
- * межстрочный интервал строк шапки — отдельная настройка (0..40 dp,
- * задаётся отступом сверху у строк день/дата/счётчик).
- * размер счётчика задач не меняется.
+ * Два независимых бегунка (текст и фон) берут цвет из одной палитры. Прозрачность фона — отдельный ползунок, влияет только на подложку. Шапка: время = headerSize, день недели = headerSize − HEADER_SUB_DELTA, дата = headerSize − 2×HEADER_SUB_DELTA; межстрочный интервал строк шапки — отдельная настройка (0..40 dp, задаётся отступом сверху у строк день/дата/счётчик). размер счётчика задач не меняется.
  */
 public final class DiaryWidgetUpdater {
 
@@ -57,14 +46,14 @@ public final class DiaryWidgetUpdater {
 
   // ---------- Ключи настроек ----------
   public static final String KEY_ENABLED = "diary_widget_enabled";
-  public static final String KEY_SIZE = "diary_widget_size";                 // legacy
-  public static final String KEY_THEME = "diary_widget_theme";               // legacy
+  public static final String KEY_SIZE = "diary_widget_size"; // legacy
+  public static final String KEY_THEME = "diary_widget_theme"; // legacy
   public static final String KEY_HEADER_SIZE = "diary_widget_header_size";
   public static final String KEY_BG_ALPHA = "diary_widget_bg_alpha";
   public static final String KEY_TEXT_INDEX = "diary_widget_text_index";
   public static final String KEY_BG_INDEX = "diary_widget_bg_index";
-  public static final String KEY_TEXT_HUE = "diary_widget_text_hue";         // legacy
-  public static final String KEY_BG_HUE = "diary_widget_bg_hue";             // legacy
+  public static final String KEY_TEXT_HUE = "diary_widget_text_hue"; // legacy
+  public static final String KEY_BG_HUE = "diary_widget_bg_hue"; // legacy
   /** ★ Версия шкалы палитры (2 = полосы белого/чёрного по краям). */
   public static final String KEY_PALETTE_VER = "diary_widget_palette_ver";
   private static final int PALETTE_VERSION = 2;
@@ -73,13 +62,13 @@ public final class DiaryWidgetUpdater {
   /** Сколько шагов занимает белая полоса в начале. */
   public static final int WHITE_BAND = 10;
   public static final int RAINBOW_HUE_MAX = 290;
-  public static final int RAINBOW_STEPS = RAINBOW_HUE_MAX + 1;               // 291
-  public static final int RAINBOW_FIRST = WHITE_BAND;                        // 10
-  public static final int RAINBOW_LAST = RAINBOW_FIRST + RAINBOW_STEPS - 1;  // 300
+  public static final int RAINBOW_STEPS = RAINBOW_HUE_MAX + 1; // 291
+  public static final int RAINBOW_FIRST = WHITE_BAND; // 10
+  public static final int RAINBOW_LAST = RAINBOW_FIRST + RAINBOW_STEPS - 1; // 300
   /** Сколько шагов занимает чёрная полоса в конце. */
   public static final int BLACK_BAND = 10;
-  public static final int BLACK_FIRST = RAINBOW_LAST + 1;                    // 301
-  public static final int PALETTE_MAX = RAINBOW_LAST + BLACK_BAND;           // 310
+  public static final int BLACK_FIRST = RAINBOW_LAST + 1; // 301
+  public static final int PALETTE_MAX = RAINBOW_LAST + BLACK_BAND; // 310
 
   /** Совместимость: одиночные индексы-концы. */
   public static final int PALETTE_WHITE_INDEX = 0;
@@ -88,8 +77,8 @@ public final class DiaryWidgetUpdater {
   /** Опорные оттенки градиента дорожки. */
   private static final float[] TRACK_HUES = { 0f, 60f, 120f, 180f, 240f, 290f };
 
-  public static final int TEXT_INDEX_DEFAULT = PALETTE_MAX;   // чёрный текст
-  public static final int BG_INDEX_DEFAULT = 0;               // белый фон
+  public static final int TEXT_INDEX_DEFAULT = PALETTE_MAX; // чёрный текст
+  public static final int BG_INDEX_DEFAULT = 0; // белый фон
 
   private static final int SUB_ALPHA = 0xB3;
   public static final int IMPORTANT_TIME_COLOR = 0xFFE53935;
@@ -119,6 +108,9 @@ public final class DiaryWidgetUpdater {
   private static final int REQ_OPEN_DIARY = 1000;
   private static final int REQ_OPEN_TASK = 1001;
 
+  /** Сколько задач показываем на локскрине (статический список). */
+  private static final int LOCK_MAX_ROWS = 5;
+
   private static final String TAG = "DiaryWidgetUpdater";
 
   private DiaryWidgetUpdater() {
@@ -135,31 +127,42 @@ public final class DiaryWidgetUpdater {
   /** ★ 0..9 — белый, 10..300 — радуга, 301..310 — чёрный. */
   public static int paletteColor(int index) {
     int i = clampIndex(index);
-    if (i < RAINBOW_FIRST) return 0xFFFFFFFF;
-    if (i > RAINBOW_LAST) return 0xFF000000;
-    float hue = i - RAINBOW_FIRST;                       // 0..290
+    if (i < RAINBOW_FIRST)
+      return 0xFFFFFFFF;
+    if (i > RAINBOW_LAST)
+      return 0xFF000000;
+    float hue = i - RAINBOW_FIRST; // 0..290
     return Color.HSVToColor(new float[] { hue, 1f, 1f });
   }
 
   public static String colorName(int index) {
     int i = clampIndex(index);
-    if (i < RAINBOW_FIRST) return "белый";
-    if (i > RAINBOW_LAST) return "чёрный";
+    if (i < RAINBOW_FIRST)
+      return "белый";
+    if (i > RAINBOW_LAST)
+      return "чёрный";
     float h = i - RAINBOW_FIRST;
-    if (h < 15) return "красный";
-    if (h < 45) return "оранжевый";
-    if (h < 70) return "жёлтый";
-    if (h < 100) return "салатовый";
-    if (h < 150) return "зелёный";
-    if (h < 195) return "голубой";
-    if (h < 250) return "синий";
-    if (h < 275) return "сине-фиолетовый";
+    if (h < 15)
+      return "красный";
+    if (h < 45)
+      return "оранжевый";
+    if (h < 70)
+      return "жёлтый";
+    if (h < 100)
+      return "салатовый";
+    if (h < 150)
+      return "зелёный";
+    if (h < 195)
+      return "голубой";
+    if (h < 250)
+      return "синий";
+    if (h < 275)
+      return "сине-фиолетовый";
     return "фиолетовый";
   }
 
   /**
-   * ★ Цвета дорожки: белая полоса, спектр, чёрная полоса.
-   * Парные точки на одной позиции дают резкую границу (без размытия в белый).
+   * ★ Цвета дорожки: белая полоса, спектр, чёрная полоса. Парные точки на одной позиции дают резкую границу (без размытия в белый).
    */
   public static int[] trackColors() {
     int n = TRACK_HUES.length + 4;
@@ -263,8 +266,10 @@ public final class DiaryWidgetUpdater {
 
   /** v1: 0=белый, 1..291=радуга, 292=чёрный. */
   private static int remapV1toV2(int old) {
-    if (old <= 0) return 0;
-    if (old >= 292) return PALETTE_MAX;
+    if (old <= 0)
+      return 0;
+    if (old >= 292)
+      return PALETTE_MAX;
     return clampIndex(old + WHITE_BAND - 1);
   }
 
@@ -314,24 +319,45 @@ public final class DiaryWidgetUpdater {
   // Цвета
   // ============================================================
 
-  public static int textColor(Context c) { return paletteColor(getTextIndex(c)); }
-  public static int bgColor(Context c) { return paletteColor(getBgIndex(c)); }
-  public static int subTextColor(Context c) { return (textColor(c) & 0x00FFFFFF) | (SUB_ALPHA << 24); }
-  public static int titleColor(Context c) { return textColor(c); }
-  public static int timeColor(Context c) { return textColor(c); }
-  public static int subColor(Context c) { return subTextColor(c); }
+  public static int textColor(Context c) {
+    return paletteColor(getTextIndex(c));
+  }
+
+  public static int bgColor(Context c) {
+    return paletteColor(getBgIndex(c));
+  }
+
+  public static int subTextColor(Context c) {
+    return (textColor(c) & 0x00FFFFFF) | (SUB_ALPHA << 24);
+  }
+
+  public static int titleColor(Context c) {
+    return textColor(c);
+  }
+
+  public static int timeColor(Context c) {
+    return textColor(c);
+  }
+
+  public static int subColor(Context c) {
+    return subTextColor(c);
+  }
 
   public static int eventTimeColor(DiaryEvent e, Context c) {
     return (e != null && e.isImportant()) ? IMPORTANT_TIME_COLOR : timeColor(c);
   }
 
-  public static int bgDrawable() { return R.drawable.widget_bg_light; }
+  public static int bgDrawable() {
+    return R.drawable.widget_bg_light;
+  }
 
   public static int lineDrawable(boolean repeating) {
     return repeating ? R.drawable.widget_line_dash : R.drawable.widget_line_solid;
   }
 
-  public static int maxRows(Context c) { return SCROLL_SAFETY_CAP; }
+  public static int maxRows(Context c) {
+    return SCROLL_SAFETY_CAP;
+  }
 
   public static String hex(int color) {
     return String.format(Locale.US, "#%06X", 0xFFFFFF & color);
@@ -345,8 +371,7 @@ public final class DiaryWidgetUpdater {
   }
 
   private static double luminance(int color) {
-    return 0.2126 * channel(Color.red(color))
-        + 0.7152 * channel(Color.green(color))
+    return 0.2126 * channel(Color.red(color)) + 0.7152 * channel(Color.green(color))
         + 0.0722 * channel(Color.blue(color));
   }
 
@@ -384,15 +409,34 @@ public final class DiaryWidgetUpdater {
   }
 
   /** @deprecated тем больше нет. */
-  @Deprecated public static int titleColor(int theme) { return 0xFF212121; }
+  @Deprecated
+  public static int titleColor(int theme) {
+    return 0xFF212121;
+  }
+
   /** @deprecated используйте {@link #timeColor(Context)}. */
-  @Deprecated public static int timeColor(int theme) { return 0xFF7A5CE0; }
+  @Deprecated
+  public static int timeColor(int theme) {
+    return 0xFF7A5CE0;
+  }
+
   /** @deprecated используйте {@link #subColor(Context)}. */
-  @Deprecated public static int subColor(int theme) { return 0xFF757575; }
+  @Deprecated
+  public static int subColor(int theme) {
+    return 0xFF757575;
+  }
+
   /** @deprecated используйте {@link #bgDrawable()}. */
-  @Deprecated public static int bgDrawable(int theme) { return bgDrawable(); }
+  @Deprecated
+  public static int bgDrawable(int theme) {
+    return bgDrawable();
+  }
+
   /** @deprecated используйте {@link #lineDrawable(boolean)}. */
-  @Deprecated public static int lineDashDrawable(int theme) { return R.drawable.widget_line_dash; }
+  @Deprecated
+  public static int lineDashDrawable(int theme) {
+    return R.drawable.widget_line_dash;
+  }
 
   // ============================================================
   // Обновление
@@ -402,10 +446,18 @@ public final class DiaryWidgetUpdater {
     MealseLogger log = MealseLogger.get(context, TAG);
     try {
       Context c = context.getApplicationContext();
+      // ★ карточка на экране блокировки живёт независимо от наличия виджета на столе
+      DiaryLockScreen.update(c);
       AppWidgetManager mgr = AppWidgetManager.getInstance(c);
-      if (mgr == null) { log.warn("updateAll: AppWidgetManager == null"); return; }
+      if (mgr == null) {
+        log.warn("updateAll: AppWidgetManager == null");
+        return;
+      }
       int[] ids = mgr.getAppWidgetIds(new ComponentName(c, DiaryWidget.class));
-      if (ids == null || ids.length == 0) { log.log("updateAll: экземпляров виджета нет"); return; }
+      if (ids == null || ids.length == 0) {
+        log.log("updateAll: экземпляров виджета нет");
+        return;
+      }
       log.log("updateAll: ids=" + Arrays.toString(ids));
       for (int id : ids) {
         try {
@@ -426,36 +478,32 @@ public final class DiaryWidgetUpdater {
     MealseLogger log = MealseLogger.get(c, TAG);
 
     boolean enabled = isEnabled(c);
+    boolean keyguard = isKeyguard(c, appWidgetId); // ★ хост: стол или локскрин
     int alphaPercent = getBgAlphaPercent(c);
     int textColor = textColor(c);
     int subColor = subColor(c);
     int bgColor = bgColor(c);
     int headerSize = getHeaderSize(c);
     int subSize = subHeaderSize(headerSize);
-    // дата всегда на HEADER_SUB_DELTA меньше дня недели
-    // (день = headerSize − DELTA, дата = headerSize − 2×DELTA)
     int dateSize = Math.max(8, subSize - HEADER_SUB_DELTA);
-    // ★ межстрочный интервал: доп. отступ сверху у строк шапки, dp → px
     int spacingPx = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP,
         getHeaderSpacing(c), c.getResources().getDisplayMetrics());
 
-    RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.diary_widget);
+    // ★ для локскрина — своя разметка без ListView
+    RemoteViews views = new RemoteViews(c.getPackageName(),
+        keyguard ? R.layout.diary_widget_lock : R.layout.diary_widget);
 
-    // Порядок важен: setImageViewResource сбрасывает alpha/colorFilter
     views.setImageViewResource(R.id.widget_bg, bgDrawable());
     views.setInt(R.id.widget_bg, "setColorFilter", bgColor);
     views.setInt(R.id.widget_bg, "setImageAlpha", alphaPercent * 255 / 100);
 
-    // ★ Цвет обводки = цвет фона, но ВСЕГДА полностью непрозрачный:
-    // ползунок «Прозрачность фона» действует только на подложку (widget_bg)
     int strokeColor = bgColor | 0xFF000000;
 
-    // ★ Время: основной TextClock (тикает сам) + 8 копий-обводок цвета фона
+    // живые часы + кольцо-обводка (тикают сами)
     views.setTextColor(R.id.widget_header_time, textColor);
     views.setTextViewTextSize(R.id.widget_header_time, TypedValue.COMPLEX_UNIT_SP, headerSize);
     applyTimeOutline(views, c, strokeColor, headerSize);
 
-    // Ширина виджета в px — для ограничения длины строк (многоточие)
     int widgetWidthPx = widgetWidthPx(c, appWidgetId);
 
     int count = 0;
@@ -470,31 +518,38 @@ public final class DiaryWidgetUpdater {
     Locale ru = new Locale("ru");
     Date now = new Date();
 
-    // ★ Остальной текст шапки — Bitmap с обводкой цвета фона;
-    // интервал встроен прямо в битмап (может быть отрицательным —
-    // строки сближаются без обрезки букв, см. WidgetTextBitmap)
-    putBitmapText(views, c, R.id.widget_header_day,
-        new SimpleDateFormat("EEEE", ru).format(now), subColor, subSize, false, 0, spacingPx);
-    putBitmapText(views, c, R.id.widget_header_date,
-        new SimpleDateFormat("d MMMM", ru).format(now), textColor, dateSize, false, 0, spacingPx);
+    putBitmapText(views, c, R.id.widget_header_day, new SimpleDateFormat("EEEE", ru).format(now),
+        subColor, subSize, false, 0, spacingPx);
+    putBitmapText(views, c, R.id.widget_header_date, new SimpleDateFormat("d MMMM", ru).format(now),
+        textColor, dateSize, false, 0, spacingPx);
     putBitmapText(views, c, R.id.widget_header_count,
         enabled ? count + " " + NotificationHelper.plural(count, "задача", "задачи", "задач") : "",
         subColor, COUNT_SP, false, 0, spacingPx);
 
+    int emptyMax = widgetWidthPx > 0
+        ? Math.max(40, widgetWidthPx - (int) WidgetTextBitmap.dpToPx(c, 26))
+        : 0;
+    putBitmapText(views, c, R.id.widget_empty,
+        enabled ? "Нет задач на сегодня" : "Виджет выключен — включите в ежедневнике", subColor,
+        EMPTY_SP, false, emptyMax, 0);
+
     views.setOnClickPendingIntent(R.id.widget_root, openDiaryIntent(c, REQ_OPEN_DIARY, false));
 
-
-
-    log.log("buildViews id=" + appWidgetId + ": text=" + hex(textColor)
-        + " (" + colorName(getTextIndex(c)) + "), bg=" + hex(bgColor)
-        + " (" + colorName(getBgIndex(c)) + "), alpha=" + alphaPercent
-        + "%, header=" + headerSize + "/" + subSize + "/" + dateSize
-        + ", spacing=" + getHeaderSpacing(c) + "dp, enabled=" + enabled + ", count=" + count);
+    log.log("buildViews id=" + appWidgetId + ": host=" + (keyguard ? "keyguard" : "home")
+        + ", text=" + hex(textColor) + ", bg=" + hex(bgColor) + ", alpha=" + alphaPercent
+        + "%, header=" + headerSize + "/" + subSize + "/" + dateSize + ", spacing="
+        + getHeaderSpacing(c) + "dp, enabled=" + enabled + ", count=" + count);
 
     if (PROBE_HEADER_ONLY) {
-      views.setViewVisibility(R.id.widget_list, View.GONE);
+      if (!keyguard)
+        views.setViewVisibility(R.id.widget_list, View.GONE);
       views.setViewVisibility(R.id.widget_empty, View.GONE);
-      log.warn("buildViews: PROBE_HEADER_ONLY — список скрыт");
+      return views;
+    }
+
+    // ★ Локскрин: статические строки, без RemoteViewsService
+    if (keyguard) {
+      fillLockRows(views, c, textColor, strokeColor, widgetWidthPx, enabled);
       return views;
     }
 
@@ -505,24 +560,73 @@ public final class DiaryWidgetUpdater {
     svc.putExtra("bg_color", strokeColor);
     svc.putExtra("row_width_px", widgetWidthPx);
     svc.putExtra("enabled", enabled);
-    // ★ параметры в URI: адаптер кэшируется по Intent.filterEquals(), без extras
-    svc.setData(Uri.parse("widget://diary/" + appWidgetId
-        + "/" + textColor + "/" + subColor + "/" + strokeColor
-        + "/" + widgetWidthPx + "/" + (enabled ? 1 : 0)));
+    svc.setData(Uri.parse("widget://diary/" + appWidgetId + "/" + textColor + "/" + subColor + "/"
+        + strokeColor + "/" + widgetWidthPx + "/" + (enabled ? 1 : 0)));
 
     views.setRemoteAdapter(R.id.widget_list, svc);
-
     views.setPendingIntentTemplate(R.id.widget_list, openDiaryIntent(c, REQ_OPEN_TASK, true));
-
     views.setViewVisibility(R.id.widget_list, View.VISIBLE);
     views.setEmptyView(R.id.widget_list, R.id.widget_empty);
-    int emptyMax = widgetWidthPx > 0
-        ? Math.max(40, widgetWidthPx - (int) WidgetTextBitmap.dpToPx(c, 26)) : 0;
-    putBitmapText(views, c, R.id.widget_empty,
-        enabled ? "Нет задач на сегодня" : "Виджет выключен — включите в ежедневнике",
-        subColor, EMPTY_SP, false, emptyMax, 0);
-
     return views;
+  }
+
+  /** ★ Определяем, где живёт экземпляр: рабочий стол или экран блокировки. */
+  public static boolean isKeyguard(Context c, int appWidgetId) {
+    try {
+      Bundle o = AppWidgetManager.getInstance(c).getAppWidgetOptions(appWidgetId);
+      if (o == null)
+        return false;
+      int cat = o.getInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY,
+          AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN);
+      return cat == AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD;
+    } catch (Throwable t) {
+      return false;
+    }
+  }
+
+  /** ★ Статические строки задач для локскрина (тот же рендер и та же линия). */
+  private static void fillLockRows(RemoteViews views, Context c, int textColor, int strokeColor,
+      int widthPx, boolean enabled) {
+    views.removeAllViews(R.id.widget_lock_rows);
+    List<DiaryEvent> events = new ArrayList<>();
+    if (enabled) {
+      try {
+        DiaryStorageManager sm = new DiaryStorageManager(c);
+        events = sm.getEventsForDate(DiaryDates.startOfDay(System.currentTimeMillis()));
+        sm.close();
+      } catch (Throwable t) {
+        MealseLogger.get(c, TAG).logError("fillLockRows", t);
+      }
+    }
+    boolean empty = events.isEmpty();
+    views.setViewVisibility(R.id.widget_lock_rows, empty ? View.GONE : View.VISIBLE);
+    views.setViewVisibility(R.id.widget_empty, empty ? View.VISIBLE : View.GONE);
+
+    int n = Math.min(events.size(), LOCK_MAX_ROWS);
+    for (int i = 0; i < n; i++) {
+      DiaryEvent e = events.get(i);
+      RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.diary_widget_row);
+      int tc = eventTimeColor(e, c);
+      String time = (e.getTime() == null || e.getTime().isEmpty()) ? "весь день" : e.getTime();
+
+      Bitmap tb = WidgetTextBitmap.render(c, time, ROW_TIME_SP, tc, strokeColor, false, 0, 0);
+      if (tb != null)
+        row.setImageViewBitmap(R.id.widget_row_time, tb);
+
+      int used = tb != null ? tb.getWidth() : 0;
+      int titleMax = widthPx > 0
+          ? Math.max(40, widthPx - used - (int) WidgetTextBitmap.dpToPx(c, 40))
+          : 0;
+      Bitmap nb = WidgetTextBitmap.render(c, e.getTitle() == null ? "" : e.getTitle(), ROW_TITLE_SP,
+          textColor, strokeColor, false, titleMax, 0);
+      if (nb != null)
+        row.setImageViewBitmap(R.id.widget_row_title, nb);
+
+      row.setImageViewResource(R.id.widget_row_line, lineDrawable(e.isRepeating()));
+      row.setInt(R.id.widget_row_line, "setColorFilter", tc);
+      views.addView(R.id.widget_lock_rows, row);
+    }
+    MealseLogger.get(c, TAG).log("lock rows=" + n + ", empty=" + empty);
   }
 
   // ============================================================
@@ -535,61 +639,63 @@ public final class DiaryWidgetUpdater {
   }
 
   /** Ширина виджета в px (для ограничения длины текста). 0 — неизвестна. */
+  /** Ширина виджета в px. ★ Никогда не 0 — иначе битмапы строк без ограничения. */
   private static int widgetWidthPx(Context c, int appWidgetId) {
     try {
       AppWidgetManager mgr = AppWidgetManager.getInstance(c);
-      if (mgr == null) return 0;
-      Bundle opts = mgr.getAppWidgetOptions(appWidgetId);
-      if (opts == null) return 0;
-      int wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
-      if (wDp <= 0) wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
-      if (wDp <= 0) return 0;
-      return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, wDp,
-          c.getResources().getDisplayMetrics());
-    } catch (Throwable t) {
-      return 0;
+      if (mgr != null) {
+        Bundle opts = mgr.getAppWidgetOptions(appWidgetId);
+        if (opts != null) {
+          int wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
+          if (wDp <= 0)
+            wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+          if (wDp > 0) {
+            return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, wDp,
+                c.getResources().getDisplayMetrics());
+          }
+        }
+      }
+    } catch (Throwable ignored) {
     }
+    int screen = c.getResources().getDisplayMetrics().widthPixels;
+    int pad = (int) WidgetTextBitmap.dpToPx(c, 40);
+    return Math.max((int) WidgetTextBitmap.dpToPx(c, 140), screen - pad);
   }
 
   /** Рисует текст с обводкой в Bitmap и показывает его в ImageView. */
-  /** Рендер текста в Bitmap; spacingPx — коррекция межстрочного интервала (px,
-   *  может быть отрицательной — см. WidgetTextBitmap.render). */
+  /**
+   * Рендер текста в Bitmap; spacingPx — коррекция межстрочного интервала (px, может быть отрицательной — см. WidgetTextBitmap.render).
+   */
   private static void putBitmapText(RemoteViews views, Context c, int viewId, String text,
       int fillColor, float sizeSp, boolean bold, int maxWidthPx, int spacingPx) {
-    Bitmap bmp = WidgetTextBitmap.render(c, text, sizeSp, fillColor,
-        outlineColor(c), bold, maxWidthPx, spacingPx);
+    Bitmap bmp = WidgetTextBitmap.render(c, text, sizeSp, fillColor, outlineColor(c), bold,
+        maxWidthPx, spacingPx);
     if (bmp != null) {
       views.setImageViewBitmap(viewId, bmp);
     }
   }
 
   /**
-   * ★ Обводка времени: 8 копий TextClock тем же шрифтом и цветом фона
-   * (всегда непрозрачным), сдвинутые во все стороны на толщину обводки.
-   * Копии тикают сами — время обновляется без пересборки виджета.
-   * Толщина обводки привязана к размеру шрифта шапки.
+   * ★ Обводка времени: 8 копий TextClock тем же шрифтом и цветом фона (всегда непрозрачным), сдвинутые во все стороны на толщину обводки. Копии тикают сами — время обновляется без пересборки виджета. Толщина обводки привязана к размеру шрифта шапки.
    */
   private static void applyTimeOutline(RemoteViews views, Context c, int strokeColor,
       int headerSize) {
-    int[] ids = {
-        R.id.widget_time_halo1, R.id.widget_time_halo2, R.id.widget_time_halo3,
+    int[] ids = { R.id.widget_time_halo1, R.id.widget_time_halo2, R.id.widget_time_halo3,
         R.id.widget_time_halo4, R.id.widget_time_halo5, R.id.widget_time_halo6,
-        R.id.widget_time_halo7, R.id.widget_time_halo8
-    };
+        R.id.widget_time_halo7, R.id.widget_time_halo8 };
     float dDp = Math.max(1f, Math.min(4f, Math.round(headerSize * OUTLINE_FRACTION)));
     int d = (int) Math.max(1, WidgetTextBitmap.dpToPx(c, dDp));
     // Отступы копий: {left, top, right, bottom}; сдвиг глифа = (left - d, top - d).
     // Все копии одного размера (текст + 2d), основная центрируется —
     // смещения выходят ровно на одну толщину обводки.
-    int[][] pad = {
-        {0, 0, 2 * d, 2 * d},   // вверх-влево
-        {d, 0, d, 2 * d},       // вверх
-        {2 * d, 0, 0, 2 * d},   // вверх-вправо
-        {0, d, 2 * d, d},       // влево
-        {2 * d, d, 0, d},       // вправо
-        {0, 2 * d, 2 * d, 0},   // вниз-влево
-        {d, 2 * d, d, 0},       // вниз
-        {2 * d, 2 * d, 0, 0}    // вниз-вправо
+    int[][] pad = { { 0, 0, 2 * d, 2 * d }, // вверх-влево
+        { d, 0, d, 2 * d }, // вверх
+        { 2 * d, 0, 0, 2 * d }, // вверх-вправо
+        { 0, d, 2 * d, d }, // влево
+        { 2 * d, d, 0, d }, // вправо
+        { 0, 2 * d, 2 * d, 0 }, // вниз-влево
+        { d, 2 * d, d, 0 }, // вниз
+        { 2 * d, 2 * d, 0, 0 } // вниз-вправо
     };
     for (int i = 0; i < ids.length; i++) {
       views.setTextColor(ids[i], strokeColor);
@@ -600,8 +706,7 @@ public final class DiaryWidgetUpdater {
 
   private static PendingIntent openDiaryIntent(Context c, int requestCode, boolean mutable) {
     Intent i = new Intent(c, DiaryActivity.class);
-    i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-        | Intent.FLAG_ACTIVITY_CLEAR_TOP
+    i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
         | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     int flags = PendingIntent.FLAG_UPDATE_CURRENT;
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

@@ -94,7 +94,9 @@
                 android:minHeight="24dp"
                 android:layout_marginBottom="12dp" />
 
-            <!-- ★ СТРОКА 3: предпросмотр — прямоугольник фона + текст выбранного цвета -->
+            <!-- ★ СТРОКА 3: предпросмотр — прямоугольник фона + текст выбранного цвета.
+                 Тексты рисуются тем же рендером, что и в виджете: с обводкой
+                 цвета фона (ImageView + Bitmap), поэтому предпросмотр WYSIWYG. -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -122,35 +124,34 @@
                     android:orientation="vertical"
                     android:padding="14dp">
 
-                    <TextView
-                        android:id="@+id/tv_preview_time"
+                    <ImageView
+                        android:id="@+id/iv_preview_time"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="12:45"
-                        android:textSize="25sp"
-                        android:textStyle="bold" />
+                        android:scaleType="matrix"
+                        android:contentDescription="@null" />
 
-                    <TextView
-                        android:id="@+id/tv_preview_day"
+                    <ImageView
+                        android:id="@+id/iv_preview_day"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="пятница"
-                        android:textSize="20sp" />
+                        android:scaleType="matrix"
+                        android:contentDescription="@null" />
 
-                    <TextView
-                        android:id="@+id/tv_preview_date"
+                    <ImageView
+                        android:id="@+id/iv_preview_date"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="19 декабря"
-                        android:textSize="20sp" />
+                        android:scaleType="matrix"
+                        android:contentDescription="@null" />
 
-                    <TextView
-                        android:id="@+id/tv_preview_count"
+                    <ImageView
+                        android:id="@+id/iv_preview_count"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="3 задачи"
-                        android:textSize="12sp"
-                        android:layout_marginTop="2dp" />
+                        android:layout_marginTop="2dp"
+                        android:scaleType="matrix"
+                        android:contentDescription="@null" />
                 </LinearLayout>
             </FrameLayout>
 

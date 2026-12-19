@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Виджет ежедневника.
      ★ Фон — отдельный слой (widget_bg), его альфа задаётся ползунком.
-     ★ Цвета текста задаются ТОЛЬКО темой и от прозрачности не зависят. -->
+     ★ Цвета текста задаются ТОЛЬКО темой и от прозрачности не зависят.
+     ★ Обводка текста: цвет обводки = цвет фона виджета, но обводка всегда
+       100% непрозрачная (ползунок «Прозрачность фона» на неё не влияет).
+       Обводка облегает буквы и цифры — толщина привязана к размеру шрифта.
+       Время в шапке — основной TextClock + 8 копий-обводок (кольцо);
+       остальной текст шапки и строки списка рисуются в Bitmap
+       (WidgetTextBitmap) и показываются в ImageView. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -27,45 +33,145 @@
         android:paddingBottom="6dp">
 
         <!-- Шапка: время → день недели → дата и месяц → количество задач -->
-        <TextClock
-            android:id="@+id/widget_header_time"
+        <!-- ★ Время с обводкой: 8 копий-обводок позади основного TextClock.
+             Пока DiaryWidgetUpdater не задал отступы (первая инфляция), копии
+             полностью скрыты за основным текстом — вид деградирует корректно. -->
+        <FrameLayout
+            android:id="@+id/widget_header_time_box"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:format24Hour="HH:mm"
-            android:format12Hour="HH:mm"
-            android:textSize="20sp"
-            android:textStyle="bold"
-            android:textColor="#FF212121"
-            android:maxLines="1" />
+            android:layout_height="wrap_content">
 
-        <TextView
+            <TextClock
+                android:id="@+id/widget_time_halo1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:format24Hour="HH:mm"
+                android:format12Hour="HH:mm"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:maxLines="1" />
+
+            <TextClock
+                android:id="@+id/widget_time_halo2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:format24Hour="HH:mm"
+                android:format12Hour="HH:mm"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:maxLines="1" />
+
+            <TextClock
+                android:id="@+id/widget_time_halo3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:format24Hour="HH:mm"
+                android:format12Hour="HH:mm"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:maxLines="1" />
+
+            <TextClock
+                android:id="@+id/widget_time_halo4"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:format24Hour="HH:mm"
+                android:format12Hour="HH:mm"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:maxLines="1" />
+
+            <TextClock
+                android:id="@+id/widget_time_halo5"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:format24Hour="HH:mm"
+                android:format12Hour="HH:mm"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:maxLines="1" />
+
+            <TextClock
+                android:id="@+id/widget_time_halo6"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:format24Hour="HH:mm"
+                android:format12Hour="HH:mm"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:maxLines="1" />
+
+            <TextClock
+                android:id="@+id/widget_time_halo7"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:format24Hour="HH:mm"
+                android:format12Hour="HH:mm"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:maxLines="1" />
+
+            <TextClock
+                android:id="@+id/widget_time_halo8"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:format24Hour="HH:mm"
+                android:format12Hour="HH:mm"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:maxLines="1" />
+
+            <TextClock
+                android:id="@+id/widget_header_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:format24Hour="HH:mm"
+                android:format12Hour="HH:mm"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FF212121"
+                android:maxLines="1" />
+        </FrameLayout>
+
+        <ImageView
             android:id="@+id/widget_header_day"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="14sp"
-            android:textColor="#FF757575"
-            android:maxLines="1"
-            android:ellipsize="end" />
+            android:scaleType="matrix"
+            android:contentDescription="@null" />
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_header_date"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="14sp"
-            android:textColor="#FF212121"
-            android:maxLines="1"
-            android:ellipsize="end" />
+            android:scaleType="matrix"
+            android:contentDescription="@null" />
 
         <!-- Размер счётчика задач не меняется настройкой шрифта -->
-        <TextView
+        <ImageView
             android:id="@+id/widget_header_count"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="#FF757575"
-            android:maxLines="1"
             android:layout_marginTop="2dp"
-            android:ellipsize="end" />
+            android:scaleType="matrix"
+            android:contentDescription="@null" />
 
         <ListView
             android:id="@+id/widget_list"
@@ -77,14 +183,14 @@
             android:dividerHeight="0dp"
             android:scrollingCache="false"
             android:cacheColorHint="#00000000"
-            android:clipToPadding="false" />
+            android:transcriptMode="disabled"
+            android:scrollbars="none" />
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_empty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Нет задач на сегодня"
-            android:textSize="13sp"
-            android:textColor="#FF757575" />
+            android:scaleType="matrix"
+            android:contentDescription="@null" />
     </LinearLayout>
 </FrameLayout>

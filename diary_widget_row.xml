@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Строка списка виджета.
+     ★ Время и заголовок рисуются с обводкой цвета фона (всегда 100%
+       непрозрачной, толщина = 6% от размера шрифта): текст рендерится
+       в Bitmap (WidgetTextBitmap) и показывается в ImageView.
+       Линия — как раньше, ImageView (не голый View). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -15,32 +20,29 @@
         android:clickable="true"
         android:focusable="true">
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_row_time"
-            android:layout_width="58dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="13sp"
-            android:textColor="#FF7A5CE0"
-            android:maxLines="1" />
+            android:scaleType="matrix"
+            android:contentDescription="@null" />
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_row_title"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:textSize="14sp"
-            android:textColor="#FF212121"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:layout_marginStart="6dp" />
-    </LinearLayout>
+            android:layout_marginStart="6dp"
+            android:scaleType="matrix"
+            android:contentDescription="@null" />
 
-    <!-- ★ ImageView вместо голого View: гарантированно разрешён в RemoteViews -->
-    <ImageView
-        android:id="@+id/widget_row_line"
-        android:layout_width="match_parent"
-        android:layout_height="2dp"
-        android:scaleType="fitXY"
-        android:src="@drawable/widget_line_solid"
-        android:contentDescription="@null" />
+        <!-- Линия повторяет цвет времени (setColorFilter) -->
+        <ImageView
+            android:id="@+id/widget_row_line"
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_line_solid"
+            android:contentDescription="@null" />
+    </LinearLayout>
 </LinearLayout>

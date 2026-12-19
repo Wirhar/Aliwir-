@@ -8,7 +8,8 @@
     android:maxResizeHeight="640dp"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/diary_widget"
+    android:initialKeyguardLayout="@layout/diary_widget_lock"
     android:previewLayout="@layout/diary_widget"
     android:description="@string/diary_widget_description"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen|keyguard" />

@@ -46,6 +46,12 @@
             android:text="Имя" android:textSize="12sp"
             android:minWidth="0dp" android:minHeight="0dp" android:padding="8dp" />
 
+        <!-- ★ Открыть папку, в которой лежит выбранный файл (активен при 1 выбранном) -->
+        <Button android:id="@+id/sel_folder"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Папка" android:textSize="12sp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="8dp" />
+
         <Button android:id="@+id/sel_delete"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="Удалить" android:textSize="12sp"

@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- ★ Открытие/воспроизведение выделенных медиафайлов -->
+    <item
+        android:id="@+id/fm_multi_open"
+        android:title="▶ Открыть / воспроизвести"
+        android:icon="@drawable/ic_play"
+        android:showAsAction="never"
+        android:visible="false" />
     <item
         android:id="@+id/fm_multi_select_all"
         android:title="Выбрать всё"

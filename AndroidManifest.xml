@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    package="com.example.aliwir">
+    android:authorities="${applicationId}.fileprovider">
 
     <!-- Хранилище (как было) -->
     <uses-permission
@@ -14,6 +14,12 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!-- ★ Сеть / Wi-Fi Direct -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -36,8 +42,7 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <uses-feature
         android:name="android.hardware.wifi.direct"
@@ -172,6 +177,20 @@
             android:exported="false"
             android:theme="@style/Theme.Aliwir.DayNight" />
 
+        <activity
+            android:name=".CallActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity
+            android:name=".IncomingCallActivity"
+            android:exported="false" />
+
+        <service
+            android:name=".CallService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
+
+
         <!-- Прокручиваемый список задач виджета -->
         <service
             android:name=".DiaryWidgetViewsService"
@@ -196,9 +215,12 @@
                 android:resource="@xml/diary_widget_info" />
         </receiver>
 
-        <receiver
-            android:name=".CalendarReminderReceiver"
-            android:exported="false" />
+        <service android:name=".ServerService"
+                 android:exported="false"
+                 android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                      android:value="Local P2P messenger: listening for messages/files over Wi-Fi Direct / LAN without push services" />
+        </service>
 
         <!-- HTTP-сигналы/доставка (константы ACTION_SIGNAL использует MealseApp) -->
         <service

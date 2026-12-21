@@ -362,12 +362,10 @@ public final class AppPermissions {
     if (!start(a, i)) openAppDetails(a);
   }
 
-  private static void requestBattery(Activity a) {
-    Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-        Uri.parse("package:" + a.getPackageName()));
-    if (!start(a, i)) start(a, new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-  }
-
+private static void requestBattery(Activity a) {
+    start(a, new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+}
+  
   /** ★ Автозапуск MIUI/HyperOS. */
   private static void openAutostart(Activity a) {
     List<Intent> tries = new ArrayList<>();

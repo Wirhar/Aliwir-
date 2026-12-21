@@ -87,7 +87,7 @@ public final class DiaryWidgetUpdater {
   public static final int HEADER_SIZE_MIN = 20;
   public static final int HEADER_SIZE_MAX = 80;
   public static final int HEADER_SIZE_DEFAULT = 20;
-  public static final int HEADER_SUB_DELTA = 17; // шаг разницы шрифтов
+  public static final int HEADER_SUB_DELTA = 20; // шаг разницы шрифтов
 
   // ---------- ★ Межстрочный интервал шапки ----------
   /** Ключ настроек: интервал между строками шапки, dp. */
@@ -484,8 +484,8 @@ public final class DiaryWidgetUpdater {
     int subColor = subColor(c);
     int bgColor = bgColor(c);
     int headerSize = getHeaderSize(c);
-    int subSize = subHeaderSize(headerSize - HEADER_SUB_DELTA-3);
-    int dateSize = Math.max(8, subSize+3);
+    int subSize = subHeaderSize(headerSize - HEADER_SUB_DELTA-6);
+    int dateSize = Math.max(8, subSize+6);
     int spacingPx = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP,
         getHeaderSpacing(c), c.getResources().getDisplayMetrics());
 

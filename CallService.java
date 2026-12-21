@@ -21,6 +21,9 @@ import androidx.core.app.NotificationCompat;
 import com.example.aliwir.CallStateManager;
 import com.example.aliwir.MealseLogger;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+
 /**
  * CallService — foreground-сервис активного звонка.
  *

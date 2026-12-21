@@ -94,7 +94,7 @@ public class ServerService extends Service {
    * ★ Шаг 16.8.5: лимит raw-файла для /signal/file. Синхронизирован с FileMessageSender.MAX_FILE_SIZE.
    */
   /** ★ 8 ГБ. handleFileRoute уже стримит (readBodyToFile, 64 КБ). BREAKING: обновить обе стороны. */
-private static final long MAX_FILE_SIZE = 8L * 1024 * 1024 * 1024;
+  private static final long MAX_FILE_SIZE = 8L * 1024 * 1024 * 1024;
 
   /** Лимит тела прокси-запроса. */
   private static final int MAX_PROXY_BODY_SIZE = 20 * 1024 * 1024;
@@ -1894,5 +1894,12 @@ private static final long MAX_FILE_SIZE = 8L * 1024 * 1024 * 1024;
     } catch (Exception e) {
       return url.length() > 120 ? url.substring(0, 120) + "..." : url;
     }
+  }
+
+  @Override
+  public void onTimeout(int startId) { // API 35+
+    // сохранить состояние очереди и корректно завершиться
+    stopSelf();
+    // перепланировать доставку через WorkManager (expedited)
   }
 }

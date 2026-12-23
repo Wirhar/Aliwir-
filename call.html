@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Mealse — Видеосвязь</title>
+  <style>
+    body, html {
+      margin: 0; padding: 0;
+      background: #000;
+      font-family: sans-serif;
+      overflow: hidden;
+    }
+    #localVideo {
+      position: absolute; top: 20px; right: 20px;
+      width: 120px; height: 160px;
+      background: #333;
+      border: 2px solid #4C51BF;
+      border-radius: 12px;
+      z-index: 100;
+      transform: scaleX(-1);
+    }
+    #remoteVideo {
+      position: absolute; top: 0; left: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    #switchCameraBtn {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 120px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      font-size: 26px;
+      line-height: 1;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      z-index: 110;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      pointer-events: auto;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    #switchCameraBtn:active {
+      transform: scale(0.9);
+      opacity: 0.7;
+    }
+    #switchCameraBtn.switching {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+    #controls {
+      position: absolute; bottom: 40px;
+      width: 100%; text-align: center;
+      z-index: 100;
+    }
+    button {
+      background: #4C51BF; color: white;
+      border: none; padding: 12px 24px;
+      margin: 0 8px; border-radius: 30px;
+      font-size: 16px; outline: none;
+    }
+    #endCall { background: #E53E3E; }
+  </style>
+</head>
+<body>
+  <video id="remoteVideo" autoplay playsinline></video>
+  <video id="localVideo" autoplay muted playsinline></video>
+
+  <div id="switchCameraBtn" title="Переключить камеру">⟳</div>
+
+  <div id="controls">
+    <button id="toggleAudio">Микрофон</button>
+    <button id="endCall">Завершить</button>
+    <button id="toggleVideo">Камера</button>
+  </div>
+
+  <script>
+    // ================ Состояние ================
+    let localStream = null;
+    let peerConnection = null;
+    let isIncomingMode = false;
+    let initialized = false;
+    let initializing = false;
+
+    let pendingOffer = null;
+    let pendingCandidates = [];
+    let remoteDescriptionSet = false;
+
+    let iceRestartAttempts = 0;
+    let iceRestartInProgress = false;
+    let iceRestartLockoutTimer = null;
+    let maxIceRestartAttempts = 3;
+    const ICE_RESTART_LOCKOUT_MS = 10000;
+
+    let statsInterval = null;
+    let statsSampleCount = 0;
+    const STATS_INTERVAL_MS = 3000;
+    let lastStats = null;
+
+    let iceMode = 'AUTO';
+    let gatewayIp = '';
+    let gatewayPort = 0;
+
+    let currentFacingMode = 'user';
+    let cameraSwitching = false;
+
+    // ★ НОВОЕ (4.1): состояние фона, треков и watchdog
+    let appForegrounded = true;
+    let videoTrackDead = false;
+    let audioTrackDead = false;
+    let lastOfferSdp = null;
+    let lastAnswerSdp = null;
+    let disconnectWatchdog = null;
+    let remoteStallNotified = false;
+    let lastRxVideoPkts = -1;
+    let rxVideoStallSamples = 0;
+
+    // ================ DOM ================
+    const localVideo = document.getElementById('localVideo');
+    const remoteVideo = document.getElementById('remoteVideo');
+
+    // ================ ICE-серверы ================
+    let iceServers = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ];
+
+    // ================ Утилиты ================
+    function setStatus(text) {
+      console.log('[STATUS]', text);
+    }
+
+    function log(msg) {
+      console.log('[LOG]', msg);
+      if (window.android && window.android.onLog) {
+        try { window.android.onLog(msg); } catch (e) {}
+      }
+    }
+
+    function fmtBytes(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+      return (b / 1024 / 1024).toFixed(2) + ' MB';
+    }
+
+    function getCandidateType(candidateStr) {
+      if (!candidateStr) return 'unknown';
+      if (candidateStr.indexOf('typ host') !== -1) return 'host';
+      if (candidateStr.indexOf('typ srflx') !== -1) return 'srflx';
+      if (candidateStr.indexOf('typ prflx') !== -1) return 'prflx';
+      if (candidateStr.indexOf('typ relay') !== -1) return 'relay';
+      return 'unknown';
+    }
+
+    /**
+     * ★ НОВОЕ (замечание 1): поиск sender по kind, включая fallback на
+     * transceiver без трека (созданный addTransceiver после ended-трека).
+     *
+     * Используется в ensureLocalTracks и switchCamera, чтобы подхватить
+     * sender от addTransceiver-fallback (когда addTrack на ended-треке
+     * бросил бы).
+     */
+    function findSenderForKind(kind) {
+      // 1) sender с треком того же kind (живым или ended)
+      const s = peerConnection.getSenders().find(x => x.track && x.track.kind === kind);
+      if (s) return s;
+      // 2) fallback: transceiver без трека (создан addTransceiver после ended-трека)
+      const tr = peerConnection.getTransceivers().find(t =>
+          !t.sender.track && t.receiver && t.receiver.track && t.receiver.track.kind === kind);
+      return tr ? tr.sender : null;
+    }
+
+    // ================ Java-интерфейс ================
+
+    window.configureIce = function(jsonString) {
+      try {
+        const cfg = JSON.parse(jsonString);
+        const servers = [];
+        if (cfg.stun && Array.isArray(cfg.stun)) {
+          cfg.stun.forEach(url => servers.push({ urls: url }));
+        }
+        if (cfg.turn && cfg.turn.url) {
+          servers.push({
+            urls: cfg.turn.url,
+            username: cfg.turn.username || '',
+            credential: cfg.turn.credential || ''
+          });
+        }
+        if (cfg.turns && Array.isArray(cfg.turns)) {
+          cfg.turns.forEach(t => {
+            if (t && t.url) {
+              servers.push({
+                urls: t.url,
+                username: t.username || '',
+                credential: t.credential || ''
+              });
+            }
+          });
+        }
+        // ★ ИЗМЕНЕНО (рекомендация): если серверов нет и режим host-only —
+        // явно очищаем iceServers. Защита от неправильного порядка
+        // configureIce / configureIceMode.
+        if (servers.length > 0) {
+          iceServers = servers;
+        } else if (iceMode === 'WIFI_DIRECT' || iceMode === 'GATEWAY') {
+          iceServers = [];
+          log('configureIce: серверов нет + host-only режим → iceServers = []');
+        }
+        log('configureIce: ' + JSON.stringify(iceServers));
+        setStatus('ICE: ' + iceServers.length + ' сервер(ов)');
+      } catch (e) {
+        log('configureIce error: ' + e.message);
+      }
+    };
+
+    // ★ ИЗМЕНЕНО (4.2): WIFI_DIRECT и GATEWAY реально очищают iceServers
+    window.configureIceMode = function(mode, gwIp, gwPort) {
+      try {
+        iceMode = (mode || 'AUTO').toUpperCase();
+        gatewayIp = gwIp || '';
+        gatewayPort = (typeof gwPort === 'number') ? gwPort : 0;
+
+        log('════════ configureIceMode ════════');
+        log('  mode=' + iceMode);
+        log('  gatewayIp=' + gatewayIp);
+        log('  gatewayPort=' + gatewayPort);
+        log('  iceServers до коррекции: ' + JSON.stringify(iceServers));
+
+        if (iceMode === 'GATEWAY' || iceMode === 'WIFI_DIRECT') {
+          iceServers = [];
+          log('  → ' + iceMode + ': iceServers очищены (host-only)');
+          setStatus(iceMode === 'GATEWAY' ? 'Режим: через шлюз (VPN)' : 'Режим: Wi-Fi Direct');
+        } else if (iceMode === 'DIRECT') {
+          iceServers = (iceServers || []).filter(s => {
+            const u = (s.urls || '').toString();
+            return u.startsWith('stun:');
+          });
+          log('  → DIRECT: iceServers = ' + JSON.stringify(iceServers) + ' (только STUN)');
+          setStatus('Режим: прямое подключение');
+        } else {
+          log('  → AUTO: пробуем IPv6 → STUN → host → шлюз');
+          setStatus('Режим: авто');
+        }
+
+        log('  iceServers после коррекции: ' + JSON.stringify(iceServers));
+        log('═══════════════════════════════════');
+
+      } catch (e) {
+        log('configureIceMode error: ' + e.message);
+      }
+    };
+
+    window.setIncomingMode = function(incoming) {
+      isIncomingMode = incoming;
+      log('setIncomingMode=' + incoming + ', iceMode=' + iceMode);
+      setStatus(incoming ? 'Входящий звонок...' : 'Исходящий звонок');
+      tryInit();
+    };
+
+    // ================ Инициализация ================
+
+    async function tryInit() {
+      if (initialized) {
+        log('tryInit: уже инициализировано');
+        if (pendingOffer) {
+          log('tryInit: обнаружен pendingOffer, обрабатываю');
+          const offer = pendingOffer;
+          pendingOffer = null;
+          await processOffer(offer);
+        }
+        return;
+      }
+      if (initializing) {
+        log('tryInit: инициализация уже идёт, ждём');
+        return;
+      }
+
+      initializing = true;
+      log('tryInit START: isIncomingMode=' + isIncomingMode + ', iceMode=' + iceMode);
+
+      try {
+        setStatus('Запрос камеры и микрофона...');
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: true
+        });
+        localVideo.srcObject = localStream;
+        log('getUserMedia OK: video tracks=' + localStream.getVideoTracks().length
+            + ', audio tracks=' + localStream.getAudioTracks().length);
+
+        // ★ НОВОЕ (4.3): watchers на треки
+        attachTrackWatchers();
+
+        const vt = localStream.getVideoTracks()[0];
+        if (vt) {
+          const s = vt.getSettings();
+          log('local video settings: ' + JSON.stringify({
+            width: s.width, height: s.height, frameRate: s.frameRate,
+            facingMode: s.facingMode, deviceId: s.deviceId
+          }));
+          if (s.facingMode) {
+            currentFacingMode = s.facingMode;
+            log('currentFacingMode init: ' + currentFacingMode);
+          }
+        }
+
+        initCameraButton();
+
+        createPeerConnection();
+        log('peerConnection создан');
+
+        initialized = true;
+
+        if (!isIncomingMode) {
+          setStatus('Готов к звонку');
+          startAsCaller();
+        } else {
+          setStatus('Ожидание offer от вызывающего...');
+          if (pendingOffer) {
+            log('tryInit: обработка отложенного offer');
+            const offer = pendingOffer;
+            pendingOffer = null;
+            await processOffer(offer);
+          }
+        }
+      } catch (err) {
+        log('getUserMedia FAILED: ' + err.message);
+        setStatus('Ошибка камеры: ' + err.message);
+        window.android?.onCallError('Ошибка доступа к камере: ' + err.message);
+      } finally {
+        initializing = false;
+      }
+    }
+
+    // ================ ★ НОВОЕ (4.4): watchers треков + восстановление ================
+
+    function attachTrackWatchers() {
+      if (!localStream) return;
+      localStream.getTracks().forEach(track => {
+        track.onended = () => {
+          log('track ENDED: ' + track.kind);
+          if (track.kind === 'video') videoTrackDead = true; else audioTrackDead = true;
+          if (appForegrounded) ensureLocalTracks();
+        };
+        track.onmute = () => {
+          log('track MUTED: ' + track.kind);
+          if (track.kind === 'video') videoTrackDead = true; else audioTrackDead = true;
+        };
+        track.onunmute = () => {
+          log('track UNMUTED: ' + track.kind);
+          if (track.kind === 'video') videoTrackDead = false; else audioTrackDead = false;
+        };
+      });
+    }
+
+    /**
+     * ★ ИЗМЕНЕНО (замечание 1): поиск sender через findSenderForKind
+     * (включая fallback на transceiver без трека). Если sender нет вовсе —
+     * best-effort addTrack.
+     */
+    async function ensureLocalTracks() {
+      if (!localStream || !peerConnection) return;
+      const vt = localStream.getVideoTracks()[0];
+      const at = localStream.getAudioTracks()[0];
+      const needVideo = videoTrackDead || !vt || vt.readyState === 'ended';
+      const needAudio = audioTrackDead || !at || at.readyState === 'ended';
+      if (!needVideo && !needAudio) return;
+
+      log('ensureLocalTracks: video=' + needVideo + ', audio=' + needAudio);
+      try {
+        const fresh = await navigator.mediaDevices.getUserMedia({
+          video: needVideo ? { facingMode: { ideal: currentFacingMode } } : false,
+          audio: needAudio
+        });
+        for (const newTrack of fresh.getTracks()) {
+          // ★ ФИКС: ищем sender и среди null-track transceiver'ов
+          // (fallback addTransceiver после ended-трека)
+          const sender = findSenderForKind(newTrack.kind);
+          const old = newTrack.kind === 'video' ? vt : at;
+          if (sender) {
+            try { await sender.replaceTrack(newTrack); } catch (e) {
+              log('ensureLocalTracks: replaceTrack error: ' + e.message);
+            }
+          } else {
+            // sender нет вовсе — крайний случай, добавляем трек (best effort)
+            try { peerConnection.addTrack(newTrack, localStream); } catch (e) {
+              log('ensureLocalTracks: addTrack fallback error: ' + e.message);
+            }
+          }
+          if (old) {
+            try { old.stop(); } catch (e) {}
+            localStream.removeTrack(old);
+          }
+          localStream.addTrack(newTrack);
+          if (newTrack.kind === 'video') videoTrackDead = false; else audioTrackDead = false;
+          log('ensureLocalTracks: ' + newTrack.kind + ' заменён');
+        }
+        attachTrackWatchers();
+        localVideo.srcObject = null;
+        localVideo.srcObject = localStream;
+        const p = localVideo.play();
+        if (p && p.catch) p.catch(e => log('localVideo.play: ' + e.message));
+      } catch (e) {
+        log('ensureLocalTracks FAILED: ' + e.message);
+      }
+    }
+
+    window.onAppBackgrounded = function() {
+      appForegrounded = false;
+      log('onAppBackgrounded');
+    };
+
+    window.onAppForegrounded = async function() {
+      appForegrounded = true;
+      log('onAppForegrounded');
+      await ensureLocalTracks();
+      if (peerConnection) {
+        const st = peerConnection.connectionState;
+        if (st === 'failed' || st === 'disconnected') {
+          attemptIceRestart();
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') window.onAppForegrounded();
+      else window.onAppBackgrounded();
+    });
+
+    // ================ Кнопка переключения камеры ================
+
+    function initCameraButton() {
+      const btn = document.getElementById('switchCameraBtn');
+      if (!btn) {
+        log('initCameraButton: switchCameraBtn не найден');
+        return;
+      }
+
+      btn.style.display = 'flex';
+
+      let lastTouchTime = 0;
+      const handle = function (e) {
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        const now = Date.now();
+        if (now - lastTouchTime < 500) {
+          return;
+        }
+        lastTouchTime = now;
+        log('Клик: switchCameraBtn');
+        switchCamera();
+      };
+
+      btn.onclick = handle;
+      btn.ontouchstart = handle;
+
+      log('initCameraButton: обработчик навешен (click + touchstart)');
+    }
+
+    async function switchCamera() {
+      if (cameraSwitching) {
+        log('switchCamera: уже переключается — игнор');
+        return;
+      }
+      if (!localStream) {
+        log('switchCamera: localStream == null — игнор');
+        return;
+      }
+      if (!peerConnection) {
+        log('switchCamera: peerConnection == null — игнор');
+        return;
+      }
+
+      cameraSwitching = true;
+      const btn = document.getElementById('switchCameraBtn');
+      if (btn) btn.classList.add('switching');
+
+      const newFacing = (currentFacingMode === 'user') ? 'environment' : 'user';
+      log('switchCamera START: ' + currentFacingMode + ' → ' + newFacing);
+
+      try {
+        const newStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: newFacing } },
+          audio: false
+        });
+
+        const newVideoTrack = newStream.getVideoTracks()[0];
+        if (!newVideoTrack) {
+          throw new Error('newVideoTrack == null');
+        }
+
+        const s = newVideoTrack.getSettings();
+        log('switchCamera: новый трек получен, settings=' + JSON.stringify({
+          width: s.width, height: s.height, facingMode: s.facingMode,
+          deviceId: s.deviceId
+        }));
+
+        // ★ ФИКС (замечание 1): используем findSenderForKind — подхватит
+        // sender от addTransceiver-fallback (ended-трек).
+        let videoSender = findSenderForKind('video');
+        if (!videoSender) {
+          log('switchCamera: videoSender не найден — новый трек закрываю');
+          newVideoTrack.stop();
+          throw new Error('videoSender == null');
+        }
+
+        await videoSender.replaceTrack(newVideoTrack);
+        log('switchCamera: sender.replaceTrack OK');
+
+        const oldVideoTrack = localStream.getVideoTracks()[0];
+        if (oldVideoTrack) {
+          oldVideoTrack.stop();
+          localStream.removeTrack(oldVideoTrack);
+          log('switchCamera: старый трек остановлен');
+        }
+
+        localStream.addTrack(newVideoTrack);
+
+        // ★ Переустановка srcObject — на некоторых WebView иначе не перерисовывается
+        localVideo.srcObject = null;
+        localVideo.srcObject = localStream;
+        if (newFacing === 'user') {
+          localVideo.style.transform = 'scaleX(-1)';
+        } else {
+          localVideo.style.transform = 'scaleX(1)';
+        }
+        const playPromise = localVideo.play();
+        if (playPromise && playPromise.catch) {
+          playPromise.catch(e => log('localVideo.play error: ' + e.message));
+        }
+
+        currentFacingMode = newFacing;
+        log('switchCamera OK: теперь ' + currentFacingMode);
+
+      } catch (e) {
+        log('switchCamera FAILED: ' + e.message);
+      } finally {
+        cameraSwitching = false;
+        if (btn) btn.classList.remove('switching');
+      }
+    }
+
+    // ================ PeerConnection ================
+
+    function createPeerConnection() {
+      const config = {
+        iceServers: iceServers,
+        iceTransportPolicy: 'all'
+      };
+      peerConnection = new RTCPeerConnection(config);
+      log('PC создан: ' + JSON.stringify(config) + ', iceMode=' + iceMode);
+
+      // ★ ФИКС (замечание 1): ended-трек не addTrack (может бросить на
+      // части WebView), а addTransceiver(kind, sendrecv) — sender будет,
+      // ensureLocalTracks сделает replaceTrack без renegotiation.
+      localStream.getTracks().forEach(track => {
+        log('Добавляю трек: ' + track.kind + ' (readyState=' + track.readyState + ')');
+        try {
+          if (track.readyState === 'ended') {
+            peerConnection.addTransceiver(track.kind, { direction: 'sendrecv' });
+            log('addTrack: трек ended → addTransceiver(' + track.kind + ')');
+          } else {
+            peerConnection.addTrack(track, localStream);
+          }
+        } catch (e) {
+          log('addTrack(' + track.kind + ') error: ' + e.message + ' → addTransceiver');
+          try {
+            peerConnection.addTransceiver(track.kind, { direction: 'sendrecv' });
+          } catch (e2) {
+            log('addTransceiver(' + track.kind + ') error: ' + e2.message);
+          }
+        }
+      });
+
+      remoteVideo.onloadedmetadata = () => {
+        log('remoteVideo: loadedmetadata ' + remoteVideo.videoWidth
+            + 'x' + remoteVideo.videoHeight);
+      };
+      remoteVideo.onplaying = () => {
+        log('remoteVideo: playing');
+      };
+      remoteVideo.onstalled = () => {
+        log('remoteVideo: stalled');
+      };
+      remoteVideo.onsuspend = () => {
+        log('remoteVideo: suspend');
+      };
+      remoteVideo.onwaiting = () => {
+        log('remoteVideo: waiting');
+      };
+      remoteVideo.onerror = (e) => {
+        log('remoteVideo: error ' + (e && e.message ? e.message : 'unknown'));
+      };
+
+      peerConnection.ontrack = (event) => {
+        log('ontrack: kind=' + event.track.kind + ', streams=' + event.streams.length);
+        if (event.streams && event.streams[0]) {
+          if (remoteVideo.srcObject !== event.streams[0]) {
+            remoteVideo.srcObject = event.streams[0];
+            log('ontrack: привязал stream ' + event.streams[0].id
+                + ', tracks=' + event.streams[0].getTracks().length);
+          }
+        }
+        const playPromise = remoteVideo.play();
+        if (playPromise && playPromise.catch) {
+          playPromise.catch(e => log('remoteVideo.play error: ' + e.message));
+        }
+      };
+
+      peerConnection.onicecandidate = (event) => {
+        if (event.candidate) {
+          const candStr = event.candidate.candidate;
+          const candType = getCandidateType(candStr);
+
+          if ((iceMode === 'GATEWAY' || iceMode === 'WIFI_DIRECT') && candType !== 'host') {
+            log('local candidate SKIP (' + iceMode + ', type=' + candType + '): ' + candStr);
+            return;
+          }
+
+          log('local candidate (type=' + candType + '): ' + candStr);
+          window.android?.sendSignal(
+            'candidate',
+            null,
+            JSON.stringify({
+              candidate: candStr,
+              sdpMid: event.candidate.sdpMid,
+              sdpMLineIndex: event.candidate.sdpMLineIndex
+            })
+          );
+        } else {
+          log('local candidate: null (end of candidates)');
+        }
+      };
+
+      peerConnection.onicecandidateerror = (e) => {
+        log('ICE candidate error: url=' + e.url
+            + ' code=' + e.errorCode + ' text=' + e.errorText);
+      };
+
+      // ★ ИЗМЕНЕНО (4.5): watchdog на disconnected
+      peerConnection.onconnectionstatechange = () => {
+        const state = peerConnection.connectionState;
+        setStatus('Состояние: ' + state);
+        log('connectionState=' + state);
+
+        if (state === 'failed') {
+          clearDisconnectWatchdog();
+          attemptIceRestart();
+        } else if (state === 'connected' || state === 'completed') {
+          clearDisconnectWatchdog();
+          resetIceRestartState();
+          remoteStallNotified = false;
+          startStatsMonitor();
+        } else if (state === 'disconnected') {
+          clearDisconnectWatchdog();
+          disconnectWatchdog = setTimeout(() => {
+            if (peerConnection &&
+                (peerConnection.connectionState === 'disconnected' ||
+                 peerConnection.connectionState === 'failed')) {
+              log('disconnectWatchdog: 5с без связи → ICE restart');
+              attemptIceRestart();
+            }
+          }, 5000);
+        } else if (state === 'closed') {
+          clearDisconnectWatchdog();
+        }
+      };
+
+      peerConnection.oniceconnectionstatechange = () => {
+        const state = peerConnection.iceConnectionState;
+        log('iceConnectionState=' + state);
+
+        if (state === 'connected' || state === 'completed') {
+          resetIceRestartState();
+          setStatus('Соединение установлено');
+        }
+        if (state === 'disconnected') {
+          setStatus('Соединение нестабильно...');
+        }
+        if (state === 'failed') {
+          attemptIceRestart();
+        }
+      };
+
+      peerConnection.onicegatheringstatechange = () => {
+        log('iceGatheringState=' + peerConnection.iceGatheringState);
+      };
+
+      peerConnection.onsignalingstatechange = () => {
+        log('signalingState=' + peerConnection.signalingState);
+      };
+    }
+
+    function clearDisconnectWatchdog() {
+      if (disconnectWatchdog) {
+        clearTimeout(disconnectWatchdog);
+        disconnectWatchdog = null;
+      }
+    }
+
+    // ================ Мониторинг getStats ================
+
+    function startStatsMonitor() {
+      if (statsInterval) {
+        log('statsMonitor уже запущен');
+        return;
+      }
+      statsSampleCount = 0;
+      lastStats = null;
+      log('════ statsMonitor START ════');
+      statsInterval = setInterval(pollStats, STATS_INTERVAL_MS);
+      pollStats();
+    }
+
+    function stopStatsMonitor() {
+      if (statsInterval) {
+        clearInterval(statsInterval);
+        statsInterval = null;
+        log('════ statsMonitor STOP ════');
+      }
+    }
+
+    async function pollStats() {
+      if (!peerConnection) return;
+      statsSampleCount++;
+      try {
+        const stats = await peerConnection.getStats();
+        const now = Date.now();
+
+        let rxAudioPkts = 0, rxVideoPkts = 0, txAudioPkts = 0, txVideoPkts = 0;
+        let rxAudioBytes = 0, rxVideoBytes = 0;
+        let txAudioBytes = 0, txVideoBytes = 0;
+        let rxFrames = 0, txFrames = 0;
+        let rxVideoW = 0, rxVideoH = 0;
+        let rxVideoFps = 0;
+        let jitterMs = null;
+        let packetsLost = 0;
+
+        let selectedPair = null;
+        const candidates = {};
+        const allSucceededPairs = [];
+        let transportReport = null;
+
+        stats.forEach(r => {
+          if (r.type === 'local-candidate' || r.type === 'remote-candidate') {
+            candidates[r.id] = r;
+          }
+          if (r.type === 'candidate-pair' && r.state === 'succeeded') {
+            allSucceededPairs.push(r);
+            if (r.nominated) {
+              selectedPair = r;
+            }
+          }
+          if (r.type === 'transport') {
+            transportReport = r;
+          }
+        });
+
+        stats.forEach(r => {
+          if (r.type === 'inbound-rtp') {
+            if (r.kind === 'audio') {
+              rxAudioPkts = r.packetsReceived || 0;
+              rxAudioBytes = r.bytesReceived || 0;
+            } else if (r.kind === 'video') {
+              rxVideoPkts = r.packetsReceived || 0;
+              rxVideoBytes = r.bytesReceived || 0;
+              rxFrames = r.framesDecoded || 0;
+              if (r.frameWidth) rxVideoW = r.frameWidth;
+              if (r.frameHeight) rxVideoH = r.frameHeight;
+              if (r.framesPerSecond) rxVideoFps = r.framesPerSecond;
+            }
+            if (r.jitter != null) jitterMs = (r.jitter * 1000).toFixed(1);
+            if (r.packetsLost != null) packetsLost = r.packetsLost;
+          } else if (r.type === 'outbound-rtp') {
+            if (r.kind === 'audio') {
+              txAudioPkts = r.packetsSent || 0;
+              txAudioBytes = r.bytesSent || 0;
+            } else if (r.kind === 'video') {
+              txVideoPkts = r.packetsSent || 0;
+              txVideoBytes = r.bytesSent || 0;
+              txFrames = r.framesEncoded || 0;
+            }
+          }
+        });
+
+        let rxAudioKbps = 0, rxVideoKbps = 0, txAudioKbps = 0, txVideoKbps = 0;
+        if (lastStats) {
+          const dt = (now - lastStats.t) / 1000;
+          if (dt > 0) {
+            rxAudioKbps = ((rxAudioBytes - lastStats.rxAudioBytes) * 8 / 1000 / dt).toFixed(1);
+            rxVideoKbps = ((rxVideoBytes - lastStats.rxVideoBytes) * 8 / 1000 / dt).toFixed(1);
+            txAudioKbps = ((txAudioBytes - lastStats.txAudioBytes) * 8 / 1000 / dt).toFixed(1);
+            txVideoKbps = ((txVideoBytes - lastStats.txVideoBytes) * 8 / 1000 / dt).toFixed(1);
+          }
+        }
+        lastStats = { t: now, rxAudioBytes, rxVideoBytes, txAudioBytes, txVideoBytes };
+
+        let pairInfo = '?';
+        if (selectedPair) {
+          const lc = candidates[selectedPair.localCandidateId];
+          const rc = candidates[selectedPair.remoteCandidateId];
+          if (lc && rc) {
+            pairInfo = (lc.candidateType || '?') + ' ' + (lc.address || '?') + ':' + (lc.port || '?')
+                     + ' ↔ ' + (rc.candidateType || '?') + ' ' + (rc.address || '?') + ':' + (rc.port || '?');
+          }
+        }
+
+        const summary = 'STATS[' + statsSampleCount + ']: '
+          + 'rxV=' + rxVideoPkts + ' pkt/' + rxVideoBytes + ' B/' + rxFrames + ' f/' + rxVideoKbps + ' kbps'
+          + ' | txV=' + txVideoPkts + ' pkt/' + txVideoBytes + ' B/' + txFrames + ' f/' + txVideoKbps + ' kbps'
+          + ' | rxA=' + rxAudioPkts + ' pkt/' + rxAudioKbps + ' kbps'
+          + ' | txA=' + txAudioPkts + ' pkt/' + txAudioKbps + ' kbps'
+          + ' | vSize=' + rxVideoW + 'x' + rxVideoH + '@' + rxVideoFps + 'fps'
+          + ' | jitter=' + (jitterMs || '?') + 'ms lost=' + packetsLost
+          + ' | pair=' + pairInfo;
+
+        log(summary);
+
+        // ★ НОВОЕ (4.8): детектор «видео собеседника замерло»
+        checkRemoteVideoStall(rxVideoPkts);
+
+        allSucceededPairs.forEach((p, idx) => {
+          const lc = candidates[p.localCandidateId];
+          const rc = candidates[p.remoteCandidateId];
+          log('PAIR[' + idx + ']: nominated=' + p.nominated
+              + ' state=' + p.state
+              + ' | local=' + (lc ? (lc.candidateType + ' ' + lc.address + ':' + lc.port) : '?')
+              + ' | remote=' + (rc ? (rc.candidateType + ' ' + rc.address + ':' + rc.port) : '?')
+              + ' | bytesSent=' + (p.bytesSent || 0)
+              + ' bytesRecv=' + (p.bytesReceived || 0)
+              + ' currentRtt=' + (p.currentRoundTripTime != null
+                  ? (p.currentRoundTripTime * 1000).toFixed(0) + 'ms' : '?'));
+        });
+
+        if (transportReport) {
+          log('TRANSPORT: dtlsState=' + transportReport.dtlsState
+              + ' iceState=' + transportReport.iceState
+              + ' selectedPairId=' + (transportReport.selectedCandidatePairId || 'null'));
+        }
+
+      } catch (e) {
+        log('getStats error: ' + e.message);
+      }
+    }
+
+    function checkRemoteVideoStall(rxVideoPkts) {
+      if (!peerConnection || peerConnection.connectionState !== 'connected') return;
+      if (rxVideoPkts === lastRxVideoPkts && rxVideoPkts > 0) {
+        rxVideoStallSamples++;
+        if (rxVideoStallSamples >= 3 && !remoteStallNotified) {
+          remoteStallNotified = true;
+          log('remote video STALLED: ' + rxVideoPkts + ' pkt не меняется');
+          window.android?.onRemoteVideoStalled?.();
+        }
+      } else {
+        rxVideoStallSamples = 0;
+        remoteStallNotified = false;
+      }
+      lastRxVideoPkts = rxVideoPkts;
+    }
+
+    // ================ ICE Restart ================
+
+    function resetIceRestartState() {
+      iceRestartAttempts = 0;
+      iceRestartInProgress = false;
+      if (iceRestartLockoutTimer) {
+        clearTimeout(iceRestartLockoutTimer);
+        iceRestartLockoutTimer = null;
+      }
+    }
+
+    /**
+     * ★ ИЗМЕНЕНО (P2): callee (isIncomingMode=true) НЕ должен вызывать
+     * attemptIceRestart — он ничего не отправляет (createOffer только
+     * для !isIncomingMode), но инкрементит iceRestartAttempts и после
+     * 3 холостых попыток шлёт onCallError('ICE restart: исчерпаны попытки')
+     * → endCallInternal → преждевременный обрыв callee.
+     *
+     * Теперь: callee ждёт re-offer от caller (его ICE-watchdog переотправит).
+     * Caller (isIncomingMode=false) — работает как раньше.
+     */
+    function attemptIceRestart() {
+      // ★ P2: callee не инициирует restart — только ждёт re-offer от caller
+      if (isIncomingMode) {
+        log('ICE-RESTART: callee — пропускаем (ждём re-offer от caller)');
+        return;
+      }
+      if (iceRestartInProgress) {
+        log('ICE-RESTART: уже в процессе — игнорируем');
+        return;
+      }
+      if (iceRestartAttempts >= maxIceRestartAttempts) {
+        log('ICE-RESTART: исчерпаны попытки');
+        setStatus('Не удалось восстановить соединение');
+        window.android?.onCallError('ICE restart: исчерпаны попытки');
+        return;
+      }
+
+      iceRestartInProgress = true;
+      if (iceRestartLockoutTimer) clearTimeout(iceRestartLockoutTimer);
+      iceRestartLockoutTimer = setTimeout(() => {
+        iceRestartInProgress = false;
+        iceRestartLockoutTimer = null;
+        log('ICE-RESTART: lockout снят');
+      }, ICE_RESTART_LOCKOUT_MS);
+
+      iceRestartAttempts++;
+      const delayMs = Math.pow(2, iceRestartAttempts) * 1000;
+      setStatus('Восстановление связи (' + iceRestartAttempts + '/'
+          + maxIceRestartAttempts + ')...');
+      log('ICE-RESTART: попытка ' + iceRestartAttempts + ', через ' + delayMs + ' мс');
+
+      setTimeout(async () => {
+        try {
+          // ★ НЕ вызываем restartIce() отдельно — createOffer({iceRestart:true})
+          // сам сгенерирует новый ufrag и отправит его. Двойной вызов
+          // (restartIce + createOffer) ломал signalingState.
+          if (peerConnection.signalingState !== 'stable') {
+            log('ICE-RESTART: signalingState=' + peerConnection.signalingState
+                + ' — пропускаем createOffer');
+            iceRestartInProgress = false;
+            return;
+          }
+          const offer = await peerConnection.createOffer({ iceRestart: true });
+          await peerConnection.setLocalDescription(offer);
+          window.android?.sendSignal(
+            'offer',
+            JSON.stringify(peerConnection.localDescription),
+            null
+          );
+          log('ICE-RESTART: offer отправлен');
+        } catch (e) {
+          log('ICE-RESTART ошибка: ' + e.message);
+          iceRestartInProgress = false;
+          if (iceRestartLockoutTimer) {
+            clearTimeout(iceRestartLockoutTimer);
+            iceRestartLockoutTimer = null;
+          }
+        }
+      }, delayMs);
+    }
+
+    // ================ Caller ================
+
+    async function startAsCaller() {
+      try {
+        setStatus('Создание offer...');
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        window.android?.sendSignal(
+          'offer',
+          JSON.stringify(peerConnection.localDescription),
+          null
+        );
+        setStatus('Ожидание ответа...');
+        log('offer отправлен');
+      } catch (e) {
+        log('Ошибка создания offer: ' + e.message);
+        setStatus('Ошибка создания offer: ' + e.message);
+        window.android?.onCallError(e.message);
+      }
+    }
+
+    // ================ Входящие сигналы ================
+
+    window.onRemoteOffer = async function(jsonStr) {
+      try {
+        log('onRemoteOffer: получен');
+        setStatus('Получен offer');
+
+        if (!initialized || !peerConnection) {
+          log('onRemoteOffer: PC не готов, сохраняю offer');
+          pendingOffer = jsonStr;
+          tryInit();
+          return;
+        }
+
+        await processOffer(jsonStr);
+      } catch (e) {
+        log('onRemoteOffer error: ' + e.message);
+        window.android?.onCallError('Ошибка обработки offer: ' + e.message);
+      }
+    };
+
+    /**
+     * ★ ИЗМЕНЕНО (4.6 + P4 + замечание 1): merged-условие дедупликации +
+     * сброс PC при reconnect (failed/closed) + await ensureLocalTracks()
+     * ДО пересоздания (чтобы вернуть живые треки до addTrack).
+     *
+     * Логика:
+     *  1. Если lastOfferSdp === sdp.sdp && signalingState === 'stable'
+     *     && connectionState !== 'failed' && !== 'closed' → stale-replay
+     *     на живом PC → игнор.
+     *  2. Если connectionState === 'failed' || === 'closed':
+     *     a. await ensureLocalTracks() — вернуть живые треки ДО close()
+     *        (пока peerConnection non-null, иначе early-return);
+     *     b. close(); сброс; createPeerConnection().
+     *  3. Иначе — обычный processOffer.
+     *
+     * lastOfferSdp обновляется ПОСЛЕ успешного setRemoteDescription.
+     */
+    async function processOffer(jsonStr) {
+      if (!peerConnection) {
+        log('processOffer: PC всё ещё null — некорректный вызов');
+        return;
+      }
+      try {
+        log('processOffer START');
+        const msg = JSON.parse(jsonStr);
+        const sdp = JSON.parse(msg.payload.sdp);
+
+        const st = peerConnection.connectionState;
+        if (st === 'failed' || st === 'closed') {
+          log('processOffer: PC в состоянии ' + st + ' — пересоздаю с нуля');
+
+          // ★ ФИКС (замечание 1): вернуть живые треки ДО re-add.
+          // Вызываем ДО close(), чтобы peerConnection был non-null и
+          // ensureLocalTracks не вышел по early-return.
+          try { await ensureLocalTracks(); } catch (e) {
+            log('processOffer: ensureLocalTracks перед reconnect: ' + e.message);
+          }
+
+          try { peerConnection.close(); } catch (e) {}
+          pendingCandidates = [];
+          remoteDescriptionSet = false;
+          lastOfferSdp = null;
+          lastAnswerSdp = null;
+          resetIceRestartState();
+          if (remoteVideo) remoteVideo.srcObject = null;
+          createPeerConnection();
+          log('processOffer: PC пересоздан для reconnect');
+        } else if (lastOfferSdp === sdp.sdp && peerConnection.signalingState === 'stable') {
+          // ★ stale-replay на живом PC — игнор
+          log('processOffer: дубликат offer на живом PC — игнор');
+          return;
+        }
+
+        pendingCandidates = [];
+
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(sdp));
+        remoteDescriptionSet = true;
+        // ★ lastOfferSdp — ПОСЛЕ успешного setRemoteDescription
+        lastOfferSdp = sdp.sdp;
+        log('setRemoteDescription(offer) OK');
+        flushPendingCandidates();
+
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        lastAnswerSdp = peerConnection.localDescription.sdp;
+        log('createAnswer + setLocalDescription OK');
+
+        window.android?.sendSignal(
+          'answer',
+          JSON.stringify(peerConnection.localDescription),
+          null
+        );
+        log('answer отправлен');
+        setStatus('Соединение...');
+      } catch (e) {
+        log('processOffer error: ' + e.message);
+        window.android?.onCallError('Ошибка обработки offer: ' + e.message);
+      }
+    }
+
+    /**
+     * ★ ИЗМЕНЕНО (4.7 + рекомендация): guard signalingState + дедуп по
+     * lastAnswerSdp, обновление lastAnswerSdp ПОСЛЕ setRemoteDescription.
+     *
+     * ★ P2: в catch — НЕ вызываем onCallError для "wrong state: stable"
+     * (это не фатальная ошибка, а дубль answer).
+     */
+    window.onRemoteAnswer = async function(jsonStr) {
+      try {
+        log('onRemoteAnswer: получен');
+        if (!peerConnection) {
+          log('onRemoteAnswer: PC null');
+          return;
+        }
+        // ★ Guard signalingState — ДО JSON.parse, ДО setRemoteDescription
+        if (peerConnection.signalingState !== 'have-local-offer') {
+          log('onRemoteAnswer: signalingState=' + peerConnection.signalingState + ' — игнор');
+          return;
+        }
+        const msg = JSON.parse(jsonStr);
+        const sdp = JSON.parse(msg.payload.sdp);
+        if (lastAnswerSdp === sdp.sdp) {
+          log('onRemoteAnswer: дубликат — игнор');
+          return;
+        }
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(sdp));
+        remoteDescriptionSet = true;
+        lastAnswerSdp = sdp.sdp;
+        log('setRemoteDescription(answer) OK');
+        flushPendingCandidates();
+        setStatus('Соединение установлено');
+        resetIceRestartState();
+      } catch (e) {
+        log('onRemoteAnswer error: ' + e.message);
+        // ★ P2: НЕ вызываем onCallError для "wrong state: stable" — это дубль answer
+        if (e.message && e.message.indexOf('wrong state') === -1) {
+          window.android?.onCallError('Ошибка обработки answer: ' + e.message);
+        }
+      }
+    };
+
+    window.onRemoteCandidate = async function(jsonStr) {
+      try {
+        const msg = JSON.parse(jsonStr);
+        const p = msg.payload;
+        if (!p || !p.candidate) {
+          log('onRemoteCandidate: пустой candidate');
+          return;
+        }
+        log('onRemoteCandidate: ' + p.candidate);
+
+        if (!peerConnection || !remoteDescriptionSet) {
+          log('candidate отложен (PC=' + !!peerConnection
+              + ', remoteDescSet=' + remoteDescriptionSet + ')');
+          pendingCandidates.push(p);
+          return;
+        }
+
+        await peerConnection.addIceCandidate(new RTCIceCandidate({
+          candidate: p.candidate,
+          sdpMid: p.sdpMid,
+          sdpMLineIndex: p.sdpMLineIndex
+        }));
+        log('addIceCandidate OK');
+      } catch (e) {
+        log('onRemoteCandidate error: ' + e.message);
+      }
+    };
+
+    async function flushPendingCandidates() {
+      if (pendingCandidates.length === 0) return;
+      log('flushPendingCandidates: ' + pendingCandidates.length);
+      const list = pendingCandidates;
+      pendingCandidates = [];
+      for (const p of list) {
+        try {
+          await peerConnection.addIceCandidate(new RTCIceCandidate({
+            candidate: p.candidate,
+            sdpMid: p.sdpMid,
+            sdpMLineIndex: p.sdpMLineIndex
+          }));
+          log('addIceCandidate (flush) OK');
+        } catch (e) {
+          log('addIceCandidate (flush) error: ' + e.message);
+        }
+      }
+    }
+
+    // ================ Управление ================
+
+    document.getElementById('toggleAudio').onclick = () => {
+      const track = localStream?.getAudioTracks()[0];
+      if (track) {
+        track.enabled = !track.enabled;
+        document.getElementById('toggleAudio').innerText =
+            track.enabled ? 'Микрофон' : '🔇';
+      }
+    };
+
+    document.getElementById('toggleVideo').onclick = () => {
+      const track = localStream?.getVideoTracks()[0];
+      if (track) {
+        track.enabled = !track.enabled;
+        document.getElementById('toggleVideo').innerText =
+            track.enabled ? 'Камера' : '🎥';
+      }
+    };
+
+    // ★ ИЗМЕНЕНО (4.9): clearDisconnectWatchdog + stopStatsMonitor
+    document.getElementById('endCall').onclick = () => {
+      stopStatsMonitor();
+      clearDisconnectWatchdog();
+      try { peerConnection?.close(); } catch (e) {}
+      window.android?.onCallEnded();
+    };
+
+    // ================ Fallback ================
+
+    log('call.html загружен (build with watchers v2, merged-offer-dedup-after-set, disconnect-watchdog, iceServers-cleanup, atomic-sdp-snapshot, callee-no-restart, reconnect-on-failed, find-sender-for-kind)');
+  </script>
+</body>
+</html>

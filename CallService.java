@@ -60,8 +60,8 @@ public class CallService extends Service {
   private static final String TAG = "CallService";
 
   // ===== Actions =====
-  public static final String ACTION_START = "com.my.mealse.call.START";
-  public static final String ACTION_STOP  = "com.my.mealse.call.STOP";
+  public static final String ACTION_START = "com.example.aliwir.call.START";
+  public static final String ACTION_STOP  = "com.example.aliwir.call.STOP";
 
   // ===== Extras =====
   public static final String EXTRA_CALL_ID     = "call_id";
@@ -318,7 +318,7 @@ public class CallService extends Service {
 
   private Notification buildNotification(String text) {
     Intent openIntent = new Intent();
-    openIntent.setClassName(getPackageName(), "com.my.mealse.CallActivity");
+    openIntent.setClassName(getPackageName(), "com.example.aliwir.CallActivity");
     openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
         | Intent.FLAG_ACTIVITY_CLEAR_TOP
         | Intent.FLAG_ACTIVITY_SINGLE_TOP);

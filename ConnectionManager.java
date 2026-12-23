@@ -35,8 +35,8 @@ public class ConnectionManager extends Service {
   private static final String TAG = "ConnectionManager";
 
   // ===== Actions =====
-  public static final String ACTION_SEND_SIGNAL = "com.my.mealse.conn.SEND_SIGNAL";
-  public static final String ACTION_STOP = "com.my.mealse.conn.STOP";
+  public static final String ACTION_SEND_SIGNAL = "com.example.aliwir.conn.SEND_SIGNAL";
+  public static final String ACTION_STOP = "com.example.aliwir.conn.STOP";
 
   // ===== Extras =====
   public static final String EXTRA_TARGET_IP = "target_ip";

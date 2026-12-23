@@ -81,7 +81,7 @@ public class MessageReceiver extends BroadcastReceiver {
 
     log.log("📥 onReceive: action=" + action);
 
-    if (!"com.my.mealse.SIGNAL".equals(action)) {
+    if (!"com.example.aliwir.SIGNAL".equals(action)) {
       log.log("onReceive: чужой action — пропуск");
       return;
     }

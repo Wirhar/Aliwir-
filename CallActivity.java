@@ -857,7 +857,7 @@ public class CallActivity extends Activity {
       return;
     try {
       ensureStaticSignalReceiver();
-      IntentFilter filter = new IntentFilter("com.my.mealse.SIGNAL");
+      IntentFilter filter = new IntentFilter("com.example.aliwir.SIGNAL");
       BroadcastUtils.registerNotExported(sAppCtx, sSignalReceiver, filter);
       sReceiverRegistered = true;
       MealseLogger l = slog();
@@ -1543,8 +1543,8 @@ public class CallActivity extends Activity {
   }
 
   private void pickFromAppManager() {
-    Intent i = new Intent(this, com.example.aliwir.FileManagerActivity.class);
-    i.putExtra(com.example.aliwir.FileManagerActivity.EXTRA_PICK_MODE, true);
+    Intent i = new Intent(this, FileManagerActivity.class);
+    i.putExtra(FileManagerActivity.EXTRA_PICK_MODE, true);
     startActivityForResult(i, REQ_PICK_APP_MANAGER);
   }
 
@@ -1823,11 +1823,10 @@ public class CallActivity extends Activity {
     }
 
     if (requestCode == REQ_PICK_APP_MANAGER && data != null) {
-      ArrayList<String> paths = data.getStringArrayListExtra(
-          com.example.aliwir.FileManagerActivity.EXTRA_PICKED_PATHS);
+      ArrayList<String> paths = data
+          .getStringArrayListExtra(com.example.aliwir.FileManagerActivity.EXTRA_PICKED_PATHS);
       if (paths == null || paths.isEmpty()) {
-        String p = data
-            .getStringExtra(com.example.aliwir.FileManagerActivity.EXTRA_PICKED_PATH);
+        String p = data.getStringExtra(com.example.aliwir.FileManagerActivity.EXTRA_PICKED_PATH);
         if (p != null) {
           paths = new ArrayList<>();
           paths.add(p);

@@ -45,7 +45,7 @@ public class IncomingMessageNotifier {
     private static final String TAG = "MessengerNotif";
     private static final String CHANNEL_ID = "MealseMessagesChannel";
     private static final String CHANNEL_NAME = "Сообщения Mealse";
-    private static final String GROUP_KEY = "com.my.mealse.messenger.MESSAGES";
+    private static final String GROUP_KEY = "com.example.aliwir.messenger.MESSAGES";
 
     private static final int BASE_NOTIF_ID = 300;
 
@@ -83,7 +83,7 @@ public class IncomingMessageNotifier {
         try {
             // PendingIntent → ChatActivity (по имени класса, без compile-time связи)
             Intent chatIntent = new Intent();
-            chatIntent.setClassName(appContext, "com.my.mealse.messenger.ui.ChatActivity");
+            chatIntent.setClassName(appContext, "com.example.aliwir.ui.ChatActivity");
             chatIntent.putExtra("conversation_id", conversationId);
             // ★ ИЗМЕНЕНО: добавлен SINGLE_TOP. CLEAR_TOP | SINGLE_TOP →
             // onNewIntent для того же диалога, не создаёт второй экземпляр.

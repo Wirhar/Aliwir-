@@ -39,6 +39,10 @@ public class WifiDirectActivity extends BaseActivity {
   private WifiDirectPeerAdapter wifiPeerAdapter;
   private WifiDirectManager.Listener listener;
 
+  private static final int REQ_CALL_PERMISSIONS = 1003; // 1002 занят WD-разрешениями
+  private Button btnWifiCall;
+  private Intent pendingCallIntent;
+
   // ===== Менеджеры =====
   private MealseLogger log;
   private NodeManager nodeManager;
@@ -109,6 +113,10 @@ public class WifiDirectActivity extends BaseActivity {
       // ★ Кнопка внизу: внутренний файловый менеджер
       btnOpenFileManager
           .setOnClickListener(v -> startActivity(new Intent(this, FileManagerActivity.class)));
+
+      btnWifiCall = findViewById(R.id.btn_wifi_call);
+      if (btnWifiCall != null)
+        btnWifiCall.setOnClickListener(v -> onWifiCallClicked());
 
       subscribeListener();
       updateStatusFromState();
@@ -482,6 +490,49 @@ public class WifiDirectActivity extends BaseActivity {
   }
 
   // ============================================================
+  // ★ Звонок по Wi-Fi Direct
+  // ============================================================
+
+  private void onWifiCallClicked() {
+    if (wifiDirectManager == null || !wifiDirectManager.isConnected()) {
+      Toast.makeText(this, "Сначала подключитесь к устройству по Wi-Fi Direct", Toast.LENGTH_SHORT)
+          .show();
+      return;
+    }
+    WifiDirectManager.Peer remote = wifiDirectManager.getRemotePeer();
+    if (remote == null || remote.deviceAddress == null || remote.deviceAddress.isEmpty()) {
+      Toast.makeText(this, "Не удалось определить собеседника", Toast.LENGTH_SHORT).show();
+      return;
+    }
+    TrustedNode node = nodeManager.findByIpPort(remote.deviceAddress, 0);
+    if (node == null) {
+      saveWifiDirectNode(remote, false); // узел с fingerprint из handshake
+      node = nodeManager.findByIpPort(remote.deviceAddress, 0);
+    }
+    if (node == null) {
+      Toast.makeText(this, "Узел не сохранён — переподключитесь", Toast.LENGTH_SHORT).show();
+      return;
+    }
+    // newCallIntent сам проставит target_mode=WIFI_DIRECT, ip=MAC, fingerprint, node_id
+    startCallWithPermissions(CallActivity.newCallIntent(this, node));
+  }
+
+  /** Runtime-запрос камеры/микрофона перед звонком (обязателен). */
+  private void startCallWithPermissions(Intent callIntent) {
+    java.util.List<String> need = new java.util.ArrayList<>();
+    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+      need.add(Manifest.permission.RECORD_AUDIO);
+    if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+      need.add(Manifest.permission.CAMERA);
+    if (need.isEmpty()) {
+      startActivity(callIntent);
+      return;
+    }
+    pendingCallIntent = callIntent;
+    requestPermissions(need.toArray(new String[0]), REQ_CALL_PERMISSIONS);
+  }
+
+  // ============================================================
   // Runtime-разрешения (порт из Mealse)
   // ============================================================
 
@@ -501,6 +552,20 @@ public class WifiDirectActivity extends BaseActivity {
   public void onRequestPermissionsResult(int requestCode, String[] permissions,
       int[] grantResults) {
     super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    if (requestCode == REQ_CALL_PERMISSIONS) {
+      boolean all = grantResults.length > 0;
+      for (int r : grantResults)
+        if (r != PackageManager.PERMISSION_GRANTED) {
+          all = false;
+          break;
+        }
+      if (all && pendingCallIntent != null)
+        startActivity(pendingCallIntent);
+      else
+        Toast.makeText(this, "Для звонка нужны микрофон и камера", Toast.LENGTH_SHORT).show();
+      pendingCallIntent = null;
+      return;
+    }
     if (requestCode == REQ_WIFI_DIRECT_PERMISSIONS) {
       boolean granted = grantResults.length > 0
           && grantResults[0] == PackageManager.PERMISSION_GRANTED;

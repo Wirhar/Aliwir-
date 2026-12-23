@@ -64,11 +64,11 @@ public class ServerService extends Service {
   private static final String TAG = "ServerService";
 
   // ===== Broadcast actions =====
-  public static final String ACTION_SIGNAL = "com.my.mealse.SIGNAL";
+  public static final String ACTION_SIGNAL = "com.example.aliwir.SIGNAL";
   public static final String EXTRA_SIGNAL_JSON = "signal_json";
 
   // ===== Broadcast для UI =====
-  public static final String ACTION_SERVER_STATE = "com.my.mealse.SERVER_STATE";
+  public static final String ACTION_SERVER_STATE = "com.example.aliwir.SERVER_STATE";
   public static final String EXTRA_STATE = "state";
   public static final String EXTRA_MESSAGE = "message";
 

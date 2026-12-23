@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * Особенности: - Singleton на тег: один FileWriter на тег, потокобезопасно. - Файлы: /storage/emulated/0/MealseLogs/<tag>.log (если доступно), иначе getExternalFilesDir()/MealseLogs/<tag>.log. - ОБЩИЙ ЛОГ: все экземпляры дополнительно пишут в mealse_all.txt (та же директория, что и теговые логи). Каждая строка помечена тегом источника. Файл закрывается только когда закрыт последний логгер. - Без ротации — файл растёт, чтобы можно было открыть в текстовом редакторе. - Дублирует вывод в android.util.Log (для Logcat). - Обрабатывает stack trace.
  *
- * - Вложенный LogcatCapture: постоянный захват системного logcat (буферы main+system+events) в logcat_all.txt + выгрузка нужного окна в logcat_<from>_<to>.txt. Нужен для диагностики того, КТО гасит активити (am_destroy_activity и пр.) — файловые логи этого не показывают. ВАЖНО: без разрешения READ_LOGS видны только собственные строки: adb shell pm grant com.my.mealse android.permission.READ_LOGS
+ * - Вложенный LogcatCapture: постоянный захват системного logcat (буферы main+system+events) в logcat_all.txt + выгрузка нужного окна в logcat_<from>_<to>.txt. Нужен для диагностики того, КТО гасит активити (am_destroy_activity и пр.) — файловые логи этого не показывают. ВАЖНО: без разрешения READ_LOGS видны только собственные строки: adb shell pm grant com.example.aliwir android.permission.READ_LOGS
  *
  * - Вложенный CrashHandler: пишет crash.log при необработанном исключении.
  */
@@ -659,7 +659,7 @@ public class MealseLogger {
    *
    * 2. extractWindow(context, startIso, endIso) — выгружает из текущих буферов строки за указанный интервал в logcat_<from>_<to>.txt (та же директория, что и остальные логи MealseLogger).
    *
-   * ВАЖНО: без разрешения READ_LOGS приложение видит через logcat только СВОИ строки (main), буферы events/system будут пустыми. Выдать разово: adb shell pm grant com.my.mealse android.permission.READ_LOGS
+   * ВАЖНО: без разрешения READ_LOGS приложение видит через logcat только СВОИ строки (main), буферы events/system будут пустыми. Выдать разово: adb shell pm grant com.example.aliwir android.permission.READ_LOGS
    *
    * Формат строк с -v time: "11-17 21:09:30.123 Tag: message". Строки без метки времени (продолжение stack trace) наследуются от предыдущей строки: если она в окне — они тоже попадают в файл.
    */

@@ -20,17 +20,17 @@ import android.content.Intent;
 public final class MessengerEvents {
 
     public static final String ACTION_MESSAGE_NEW =
-        "com.my.mealse.messenger.MESSAGE_NEW";
+        "com.example.aliwir.messenger.MESSAGE_NEW";
 
     public static final String ACTION_MESSAGE_STATUS_CHANGED =
-        "com.my.mealse.messenger.MESSAGE_STATUS_CHANGED";
+        "com.example.aliwir.messenger.MESSAGE_STATUS_CHANGED";
 
     public static final String ACTION_CONVERSATION_CHANGED =
-        "com.my.mealse.messenger.CONVERSATION_CHANGED";
+        "com.example.aliwir.messenger.CONVERSATION_CHANGED";
 
     /** ★ Улучшение №3: прогресс отправки файла. */
     public static final String ACTION_MESSAGE_PROGRESS =
-        "com.my.mealse.messenger.MESSAGE_PROGRESS";
+        "com.example.aliwir.messenger.MESSAGE_PROGRESS";
 
     public static final String EXTRA_CONVERSATION_ID = "conversation_id";
     public static final String EXTRA_MESSAGE_ID = "message_id";

@@ -22,7 +22,7 @@ public class IncomingCallActivity extends Activity {
 
   private static final String TAG = "IncomingCall";
 
-  public static final String ACTION_DECLINE = "com.my.mealse.INCOMING_DECLINE";
+  public static final String ACTION_DECLINE = "com.example.aliwir.INCOMING_DECLINE";
 
   public static final String EXTRA_CALL_ID = "call_id";
   public static final String EXTRA_CALLER_NAME = "caller_name";

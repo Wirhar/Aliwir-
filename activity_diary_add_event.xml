@@ -285,6 +285,21 @@
                 android:padding="8dp"
                 android:layout_marginBottom="16dp" />
 
+            <!-- ★ Выбор конкретных дней недели (видно только для типа «Дни недели») -->
+            <TextView
+                android:id="@+id/diary_add_weekdays_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="🗓 Дни: — ✎"
+                android:textColor="@color/accent"
+                android:textSize="14sp"
+                android:background="@color/surface_alt"
+                android:padding="12dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:visibility="gone"
+                android:layout_marginBottom="16dp" />
+
             <Button
                 android:id="@+id/diary_add_save"
                 android:layout_width="match_parent"

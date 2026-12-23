@@ -109,5 +109,16 @@
             android:backgroundTint="#2D3748"
             android:textColor="#FFFFFF"
             android:layout_marginTop="16dp" />
+
+        <!-- ★ Звонок по Wi-Fi Direct -->
+        <Button
+            android:id="@+id/btn_wifi_call"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="📞 Звонок по Wi-Fi Direct"
+            android:textSize="15sp"
+            android:backgroundTint="#38A169"
+            android:textColor="#FFFFFF"
+            android:layout_marginTop="8dp" />
     </LinearLayout>
 </ScrollView>

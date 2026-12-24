@@ -298,6 +298,11 @@ public class DiaryAddEventActivity extends BaseActivity {
       return;
     }
 
+    // ★ Редактирование выполненной записи возвращает её в активные
+    if (event.isCompleted()) {
+      event.setStatus("active");
+    }
+
     event.setDate(DiaryDates.startOfDay(currentCalendar.getTimeInMillis()));
     event.setTitle(title);
     event.setTime(time);

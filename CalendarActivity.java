@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.TextWatcher;
+import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -25,6 +26,7 @@ import android.widget.Toolbar;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import java.io.File;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
@@ -108,6 +110,12 @@ public class CalendarActivity extends BaseActivity {
     NotificationHelper.updateLockScreenNotification(this);
   }
 
+  @Override
+  public boolean onCreateOptionsMenu(Menu menu) {
+    getMenuInflater().inflate(R.menu.menu_calendar, menu);
+    return true;
+  }
+
   private void setupNavigationButtons() {
     findViewById(R.id.prevMonthButton).setOnClickListener(v -> navigateMonth(-1));
     findViewById(R.id.nextMonthButton).setOnClickListener(v -> navigateMonth(1));
@@ -181,7 +189,45 @@ public class CalendarActivity extends BaseActivity {
       finish();
       return true;
     }
+    if (item.getItemId() == R.id.calendar_menu_backup) {
+      performBackup();
+      return true;
+    }
+    if (item.getItemId() == R.id.calendar_menu_restore) {
+      performRestore();
+      return true;
+    }
     return super.onOptionsItemSelected(item);
+  }
+
+  private void performBackup() {
+    boolean ok = storage.createBackup();
+    toast(ok ? "✅ Бекап создан" : "❌ Ошибка создания бекапа");
+    log.log("calendar backup: " + ok);
+  }
+
+  private void performRestore() {
+    String backup = storage.getLatestBackup();
+    if (backup == null) {
+      toast("❌ Бекапы не найдены");
+      return;
+    }
+    new AlertDialog.Builder(this)
+        .setTitle("Восстановление").setMessage("Восстановить календарь из бекапа?\n\n"
+            + new File(backup).getName() + "\n\nТекущие события будут заменены.")
+        .setPositiveButton("Восстановить", (d, w) -> {
+          for (CalendarEvent e : storage.loadEvents())
+            CalendarSync.cancelSoundReminder(this, e.getId()); // гасим старые будильники
+          boolean ok = storage.restoreFromBackup(backup);
+          toast(ok ? "✅ Бекап восстановлен" : "❌ Ошибка восстановления");
+          if (ok) {
+            CalendarSync.scheduleAllFutureReminders(this);
+            refreshCounts();
+            updateEventsForDate();
+            NotificationHelper.updateLockScreenNotification(this);
+            CalendarSync.sendUpdateBroadcast(this);
+          }
+        }).setNegativeButton("Отмена", null).show();
   }
 
   private void updateCalendar() {

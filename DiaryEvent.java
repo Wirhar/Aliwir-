@@ -353,7 +353,7 @@ public class DiaryEvent implements Serializable {
     e.setTitle(title);
     e.setDescription(description);
     e.setHasSoundReminder(hasSoundReminder);
-    e.setSoundReminderTime(soundReminderTime);
+    e.setSoundReminderTime(computeNextReminderTime(e.getEventTimestamp())); // ★ от новой даты
     e.setSoundReminderSound(soundReminderSound);
     e.setHasVisualReminder(hasVisualReminder);
     e.setImportant(important);
@@ -424,5 +424,32 @@ public class DiaryEvent implements Serializable {
   @Override
   public int hashCode() {
     return id != null ? id.hashCode() : 0;
+  }
+
+  /** ★ Полный timestamp события: дата + время «ЧЧ:ММ». */
+  public long getEventTimestamp() {
+    Calendar cal = Calendar.getInstance();
+    cal.setTimeInMillis(date);
+    String[] tp = time != null ? time.split(":") : new String[0];
+    if (tp.length == 2) {
+      try {
+        cal.set(Calendar.HOUR_OF_DAY, Integer.parseInt(tp[0]));
+        cal.set(Calendar.MINUTE, Integer.parseInt(tp[1]));
+      } catch (NumberFormatException ignored) {
+      }
+    }
+    cal.set(Calendar.SECOND, 0);
+    cal.set(Calendar.MILLISECOND, 0);
+    return cal.getTimeInMillis();
+  }
+
+  /** ★ Напоминание следующего повторения: то же «за сколько до события», но от новой даты. */
+  public long computeNextReminderTime(long nextEventTimestamp) {
+    if (!hasSoundReminder)
+      return 0;
+    long offset = getEventTimestamp() - soundReminderTime;
+    if (offset <= 0 || offset > 24L * 60 * 60 * 1000)
+      offset = 15L * 60 * 1000; // страховка для старых записей
+    return nextEventTimestamp - offset;
   }
 }

@@ -23,7 +23,6 @@ public class DiaryStorageManager {
   private static final String DIARY_FOLDER = "diary";
   private static final String DATA_FILE = "diary_events.json";
   private static final String NOTES_FILE = "diary_notes.json";
-  private static final String BACKUP_FOLDER = "backups";
 
   private final Context context;
   private final File diaryDir;
@@ -38,7 +37,7 @@ public class DiaryStorageManager {
     this.diaryDir = new File(this.context.getFilesDir(), DIARY_FOLDER);
     this.dataFile = new File(diaryDir, DATA_FILE);
     this.notesFile = new File(diaryDir, NOTES_FILE);
-    this.backupDir = new File(diaryDir, BACKUP_FOLDER);
+    this.backupDir = new File(new File(this.context.getFilesDir(), "backups"), "diary"); // ★ files/backups/diary
     this.gson = new GsonBuilder().setPrettyPrinting().create();
     this.log = MealseLogger.get(this.context, TAG);
     if (!diaryDir.exists())
@@ -240,7 +239,8 @@ public class DiaryStorageManager {
         nextEvent.setTitle(target.getTitle());
         nextEvent.setDescription(target.getDescription());
         nextEvent.setHasSoundReminder(target.isHasSoundReminder());
-        nextEvent.setSoundReminderTime(target.getSoundReminderTime());
+        nextEvent
+            .setSoundReminderTime(target.computeNextReminderTime(nextEvent.getEventTimestamp())); // ★
         nextEvent.setSoundReminderSound(target.getSoundReminderSound());
         nextEvent.setHasVisualReminder(target.isHasVisualReminder());
         nextEvent.setImportant(target.isImportant());
@@ -444,7 +444,7 @@ public class DiaryStorageManager {
       log.warn("No data to backup");
       return false;
     }
-    String ts = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
+    String ts = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(new Date());
     File backupFile = new File(backupDir, "diary_backup_" + ts + ".json");
     try (FileReader r = new FileReader(dataFile); FileWriter w = new FileWriter(backupFile)) {
       char[] buf = new char[8192];
@@ -459,18 +459,20 @@ public class DiaryStorageManager {
     }
   }
 
+  /** ★ Последний по алфавиту = самый свежий (имена ГГГГ-ММ-ДД). */
   public String getLatestBackup() {
     File[] backups = backupDir.listFiles();
     if (backups == null)
       return null;
-    File latest = null;
+    String latest = null;
     for (File f : backups) {
-      if (f.isFile() && f.getName().startsWith("diary_backup_") && f.getName().endsWith(".json")) {
-        if (latest == null || f.lastModified() > latest.lastModified())
-          latest = f;
+      String name = f.getName();
+      if (f.isFile() && name.startsWith("diary_backup_") && name.endsWith(".json")) {
+        if (latest == null || name.compareTo(latest) > 0)
+          latest = name;
       }
     }
-    return latest != null ? latest.getAbsolutePath() : null;
+    return latest != null ? new File(backupDir, latest).getAbsolutePath() : null;
   }
 
   public boolean restoreFromBackup(String backupPath) {

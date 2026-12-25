@@ -50,6 +50,7 @@ public class FileManagerActivity extends BaseActivity {
 
   private static final String TAG = "FileManager";
   private static final int REQ_PICK_LOCAL_FILE = 4101;
+  private static final int REQ_PICK_RESTORE_ZIP = 4102;
   private static final String APP_SUBDIR_DEFAULT = "downloads";
   private static final String EXTERNAL_SUBDIR = "Mealse";
   private static final String STATE_SOURCE_KEY = "state_source_key";
@@ -67,6 +68,7 @@ public class FileManagerActivity extends BaseActivity {
   public static final String EXTRA_PICK_EXTENSIONS = "pick_extensions";
   public static final String EXTRA_PICK_CONFIRM_LABEL = "pick_confirm_label";
   public static final String EXTRA_PICKED_PATHS = "picked_paths";
+  public static final String EXTRA_START_DIR = "start_dir";
 
   // ===== Свойства: фоновый подсчёт + круговая заставка =====
   private AlertDialog circleProgressDialog;
@@ -219,6 +221,12 @@ public class FileManagerActivity extends BaseActivity {
     }
 
     checkStoragePermission(false);
+    // ★ Открытие конкретной папки извне (пункт «Папка» в списках документов)
+    if (!pickMode && savedInstanceState == null) {
+      String startDir = getIntent().getStringExtra(EXTRA_START_DIR);
+      if (startDir != null && !startDir.isEmpty())
+        applyStartDir(startDir);
+    }
     log.log("══ onCreate END ══");
   }
 
@@ -407,8 +415,7 @@ public class FileManagerActivity extends BaseActivity {
       if (pickModeFolder)
         getSupportActionBar().setTitle("Выберите папку");
       else if (pickMode)
-        getSupportActionBar()
-            .setTitle(pickExtensions != null ? "Выберите текстовый файл" : "Выберите файл");
+        getSupportActionBar().setTitle(pickExtensions != null ? "Выберите файл" : "Выберите файл");
     }
     setHomeClickListener(this::finish);
 
@@ -489,6 +496,16 @@ public class FileManagerActivity extends BaseActivity {
     setVisible(menu, R.id.fm_multi_rename, singleLocal);
     setVisible(menu, R.id.fm_multi_pick_done, pick);
     setVisible(menu, R.id.fm_multi_pick_zip, pick);
+
+    // ★ Открытие/воспроизведение выделенных медиа (только локальные файлы)
+    int media = countSelectedMedia();
+    MenuItem openItem = menu.findItem(R.id.fm_multi_open);
+    if (openItem != null) {
+      boolean show = !pick && currentSource != null && currentSource.isLocal() && media > 0;
+      openItem.setVisible(show);
+      if (show)
+        openItem.setTitle("▶ Открыть / воспроизвести (" + media + ")");
+    }
   }
 
   private File getInitialExternalRoot() {
@@ -528,6 +545,8 @@ public class FileManagerActivity extends BaseActivity {
       setVisible(menu, R.id.fm_menu_search, false);
       setVisible(menu, R.id.fm_menu_trash, false);
       setVisible(menu, R.id.fm_menu_sort, false);
+      setVisible(menu, R.id.fm_menu_backup, false);
+      setVisible(menu, R.id.fm_menu_restore, false);
       return super.onPrepareOptionsMenu(menu);
     }
     MenuItem pickItem = menu.findItem(R.id.fm_menu_pick_this_folder);
@@ -544,6 +563,8 @@ public class FileManagerActivity extends BaseActivity {
     setVisible(menu, R.id.fm_menu_search, true);
     setVisible(menu, R.id.fm_menu_trash, true);
     setVisible(menu, R.id.fm_menu_sort, true);
+    setVisible(menu, R.id.fm_menu_backup, true);
+    setVisible(menu, R.id.fm_menu_restore, true);
     return super.onPrepareOptionsMenu(menu);
   }
 
@@ -584,6 +605,14 @@ public class FileManagerActivity extends BaseActivity {
     }
     if (id == R.id.fm_menu_trash) {
       startActivity(new Intent(this, TrashActivity.class));
+      return true;
+    }
+    if (id == R.id.fm_menu_backup) {
+      doFullBackup();
+      return true;
+    }
+    if (id == R.id.fm_menu_restore) {
+      pickRestoreZip();
       return true;
     }
     if (id == R.id.fm_menu_show_hidden) {
@@ -727,6 +756,37 @@ public class FileManagerActivity extends BaseActivity {
         showConnectErrorDialog(e, source);
       }
     });
+  }
+
+  /**
+   * ★ Переход к папке из EXTRA_START_DIR. Вызывается после setSource(): новый loadLocal() получает свежий loadGeneration, поэтому выдача корня отменяется.
+   */
+  private void applyStartDir(String path) {
+    File dir = new File(path);
+    if (!dir.isDirectory()) {
+      toast("Папка недоступна");
+      return;
+    }
+    // Сейф не открываем в обход пароля
+    if (VaultManager.isInsideVault(this, dir)) {
+      toast("Папка сейфа открывается через пароль");
+      return;
+    }
+    // Если папка внутри «📦 Приложение» — переключаем источник в спиннере
+    String appRoot = getFilesDir().getAbsolutePath();
+    if (path.startsWith(appRoot)) {
+      for (FileManagerSource s : sources) {
+        if (s.isLocal() && appRoot.equals(s.rootPath)) {
+          currentSource = s;
+          int i = sourceAdapter.indexOf(s);
+          if (i >= 0)
+            sourceSpinner.setSelection(i);
+          break;
+        }
+      }
+    }
+    currentLocalDir = dir;
+    loadLocal(dir);
   }
 
   private void showConnectErrorDialog(FileTransportException e, FileManagerSource src) {
@@ -1971,6 +2031,30 @@ public class FileManagerActivity extends BaseActivity {
       MAS_VideoPlayerActivity.start(this, videos, startPos);
       return true;
     }
+
+    if ((mime != null && mime.startsWith("audio/")) || AudioDocuments.isAudioFile(lower)) {
+      ArrayList<String> tracks = new ArrayList<>();
+      int startPos = 0;
+      File parent = file.getParentFile();
+      if (parent != null && parent.isDirectory()) {
+        File[] children = parent.listFiles();
+        if (children != null)
+          for (File c : children) {
+            if (!c.isFile())
+              continue;
+            if (AudioDocuments.isAudioFile(c.getName())) {
+              if (c.getAbsolutePath().equals(file.getAbsolutePath()))
+                startPos = tracks.size();
+              tracks.add(c.getAbsolutePath());
+            }
+          }
+      }
+      if (tracks.isEmpty())
+        tracks.add(file.getAbsolutePath());
+      MAS_AudioPlayerActivity.start(this, tracks, startPos);
+      return true;
+    }
+
     if ((mime != null && (mime.startsWith("text/") || mime.equals("application/json")
         || mime.equals("application/xml"))) || lower.endsWith(".txt") || lower.endsWith(".json")
         || lower.endsWith(".xml") || lower.endsWith(".md") || lower.endsWith(".log")
@@ -2048,6 +2132,11 @@ public class FileManagerActivity extends BaseActivity {
       if (!isUiAlive())
         return false;
       int id = item.getItemId();
+      if (id == R.id.fm_multi_open) {
+        openSelectedMedia();
+        mode.finish();
+        return true;
+      }
       if (id == R.id.fm_multi_pick_done) {
         pickReturnSelection(false);
         mode.finish();
@@ -2173,6 +2262,178 @@ public class FileManagerActivity extends BaseActivity {
       actionMode.finish();
     if (n > 0)
       toast("Запущено скачивание: " + n);
+  }
+
+  // ============================================================
+  // ★ Полный бекап хранилища «📦 Приложение» (кроме корзины)
+  // ============================================================
+
+  private final ZipCompressor.Ui backupUi = new ZipCompressor.Ui() {
+    @Override
+    public boolean isAlive() {
+      return isUiAlive();
+    }
+
+    @Override
+    public void showProgress(String t, String m, Runnable c) {
+      showProgressDialog(t, m, c);
+    }
+
+    @Override
+    public void updateProgress(long d, long t) {
+      updateProgressDialog(d, t);
+    }
+
+    @Override
+    public void dismissProgress() {
+      dismissProgressDialog();
+    }
+
+    @Override
+    public void toast(String m) {
+      FileManagerActivity.this.toast(m);
+    }
+
+    @Override
+    public void runOnUi(Runnable r) {
+      runOnUiThread(r);
+    }
+  };
+
+  private void doFullBackup() {
+    if (!isUiAlive())
+      return;
+    File outDir = getExternalMealseDir();
+    if (outDir == null) {
+      toast("Внешнее хранилище недоступно");
+      return;
+    }
+    File filesDir = getFilesDir();
+    File trashDir = new File(filesDir, "Trash");
+    new AlertDialog.Builder(this).setTitle("Создать бекап")
+        .setMessage("Будет заархивировано всё содержимое папки «📦 Приложение»: "
+            + "медиа, изображения, документы, вложения чата, данные календаря и ежедневника.\n\n"
+            + "Корзина не включается.\n\nАрхив сохранится в Download/Mealse.")
+        .setPositiveButton("Создать", (d, w) -> FileManagerBackup.createBackup(filesDir, trashDir,
+            outDir, backupUi, log, this::reloadCurrent))
+        .setNegativeButton("Отмена", null).show();
+  }
+
+  private void pickRestoreZip() {
+    if (!isUiAlive())
+      return;
+    try {
+      Intent i = new Intent(this, FileManagerActivity.class);
+      i.putExtra(EXTRA_PICK_MODE, true);
+      i.putExtra(EXTRA_PICK_EXTENSIONS, new String[] { "zip" });
+      startActivityForResult(i, REQ_PICK_RESTORE_ZIP);
+    } catch (Exception e) {
+      toast("Не удалось открыть файловый менеджер: " + e.getMessage());
+    }
+  }
+
+  private void confirmRestore(File zip) {
+    if (!zip.exists() || !zip.isFile()) {
+      toast("Файл недоступен");
+      return;
+    }
+    File filesDir = getFilesDir();
+    File trashDir = new File(filesDir, "Trash");
+    new AlertDialog.Builder(this).setTitle("Восстановить из бекапа")
+        .setMessage(zip.getName()
+            + "\n\nФайлы с совпадающими путями будут перезаписаны, отсутствующие — добавлены. "
+            + "Файлы, которых нет в архиве, не удаляются. Корзина не затрагивается.")
+        .setPositiveButton("Восстановить", (d, w) -> FileManagerBackup.restoreBackup(zip, filesDir,
+            trashDir, backupUi, log, this::reloadCurrent))
+        .setNegativeButton("Отмена", null).show();
+  }
+
+  // ============================================================
+  // ★ Открытие/воспроизведение выделенных медиафайлов
+  // ============================================================
+
+  /** Сколько среди выделенных локальных изображений/видео/аудио. */
+  private int countSelectedMedia() {
+    if (listAdapter == null)
+      return 0;
+    int n = 0;
+    for (FileEntry e : listAdapter.getSelectedEntries()) {
+      if (e.isDirectory() || e.isRemote())
+        continue;
+      String name = e.getName();
+      if (ImageDocuments.isImageFile(name) || VideoDocuments.isVideoFile(name)
+          || AudioDocuments.isAudioFile(name))
+        n++;
+    }
+    return n;
+  }
+
+  private void openSelectedMedia() {
+    if (!isUiAlive())
+      return;
+    List<FileEntry> selected = listAdapter.getSelectedEntries();
+    if (selected.isEmpty()) {
+      toast("Не выбрано");
+      return;
+    }
+
+    final ArrayList<String> images = new ArrayList<>();
+    final ArrayList<String> videos = new ArrayList<>();
+    final ArrayList<String> audio = new ArrayList<>();
+    for (FileEntry e : selected) {
+      if (e.isDirectory() || e.isRemote())
+        continue;
+      String name = e.getName();
+      if (ImageDocuments.isImageFile(name))
+        images.add(e.getPath());
+      else if (VideoDocuments.isVideoFile(name))
+        videos.add(e.getPath());
+      else if (AudioDocuments.isAudioFile(name))
+        audio.add(e.getPath());
+    }
+    // Порядок плейлиста — по имени, как в списках «Все изображения/видео/аудио»
+    Collections.sort(images, String.CASE_INSENSITIVE_ORDER);
+    Collections.sort(videos, String.CASE_INSENSITIVE_ORDER);
+    Collections.sort(audio, String.CASE_INSENSITIVE_ORDER);
+
+    int total = images.size() + videos.size() + audio.size();
+    if (total == 0) {
+      toast("Среди выбранных нет изображений, видео или аудио");
+      return;
+    }
+
+    // Одна категория — открываем сразу, плейлист с первого файла
+    if (!images.isEmpty() && videos.isEmpty() && audio.isEmpty()) {
+      ImagePreviewActivity.start(this, images, 0);
+      return;
+    }
+    if (images.isEmpty() && !videos.isEmpty() && audio.isEmpty()) {
+      MAS_VideoPlayerActivity.start(this, videos, 0);
+      return;
+    }
+    if (images.isEmpty() && videos.isEmpty() && !audio.isEmpty()) {
+      MAS_AudioPlayerActivity.start(this, audio, 0);
+      return;
+    }
+
+    // Смешанный выбор — спрашиваем, что открыть (как showFileActions)
+    List<String> actions = new ArrayList<>();
+    List<Runnable> runnables = new ArrayList<>();
+    if (!images.isEmpty()) {
+      actions.add("🖼 Изображения (" + images.size() + ")");
+      runnables.add(() -> ImagePreviewActivity.start(this, images, 0));
+    }
+    if (!videos.isEmpty()) {
+      actions.add("🎬 Видео (" + videos.size() + ")");
+      runnables.add(() -> MAS_VideoPlayerActivity.start(this, videos, 0));
+    }
+    if (!audio.isEmpty()) {
+      actions.add("🎵 Аудио (" + audio.size() + ")");
+      runnables.add(() -> MAS_AudioPlayerActivity.start(this, audio, 0));
+    }
+    new AlertDialog.Builder(this).setTitle("Что открыть?")
+        .setItems(actions.toArray(new String[0]), (d, w) -> runnables.get(w).run())
+        .setNegativeButton("Отмена", null).show();
   }
 
   private void askCompressSelected() {
@@ -2680,6 +2941,20 @@ public class FileManagerActivity extends BaseActivity {
   @Override
   protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode == REQ_PICK_RESTORE_ZIP && resultCode == RESULT_OK && data != null) {
+      String path = data.getStringExtra(EXTRA_PICKED_PATH);
+      if (path == null || path.isEmpty()) {
+        ArrayList<String> ps = data.getStringArrayListExtra(EXTRA_PICKED_PATHS);
+        if (ps != null && !ps.isEmpty())
+          path = ps.get(0);
+      }
+      if (path == null || path.isEmpty()) {
+        toast("Файл не выбран");
+        return;
+      }
+      confirmRestore(new File(path));
+      return;
+    }
     if (requestCode == REQ_PICK_LOCAL_FILE && resultCode == RESULT_OK && data != null) {
       Uri uri = data.getData();
       if (uri == null)

@@ -27,6 +27,14 @@
         android:id="@+id/fm_menu_trash"
         android:title="Корзина"
         android:showAsAction="never" />
+        <item
+        android:id="@+id/fm_menu_backup"
+        android:title="💾 Создать бекап"
+        android:showAsAction="never" />
+    <item
+        android:id="@+id/fm_menu_restore"
+        android:title="📂 Восстановить из бекапа"
+        android:showAsAction="never" />
     <item
         android:id="@+id/fm_menu_sort"
         android:title="Сортировка"

@@ -20,14 +20,34 @@ import java.util.Locale;
 
 public class DayView extends LinearLayout {
 
-  public interface OnAddEventListener { void onAddEvent(); }
-  public interface OnNoteClickListener { void onNoteClick(); }
-  public interface OnNoteItemClickListener { void onNoteItemClick(String noteFile); }
-  public interface OnEventEditListener { void onEventEdit(DiaryEvent event); }
-  public interface OnEventDeleteListener { void onEventDelete(DiaryEvent event); }
-  public interface OnEventCompleteListener { void onEventComplete(DiaryEvent event); }
+  public interface OnAddEventListener {
+    void onAddEvent();
+  }
+
+  public interface OnNoteClickListener {
+    void onNoteClick();
+  }
+
+  public interface OnNoteItemClickListener {
+    void onNoteItemClick(String noteFile);
+  }
+
+  public interface OnEventEditListener {
+    void onEventEdit(DiaryEvent event);
+  }
+
+  public interface OnEventDeleteListener {
+    void onEventDelete(DiaryEvent event);
+  }
+
+  public interface OnEventCompleteListener {
+    void onEventComplete(DiaryEvent event);
+  }
+
   /** ★ Новое: сообщает активности о сдвиге даты стрелками ◀▶. */
-  public interface OnDateChangedListener { void onDateChanged(Calendar newDate); }
+  public interface OnDateChangedListener {
+    void onDateChanged(Calendar newDate);
+  }
 
   private final Context context;
   private final Calendar calendar;
@@ -46,7 +66,8 @@ public class DayView extends LinearLayout {
   private OnEventCompleteListener eventCompleteListener;
   private OnDateChangedListener dateChangedListener;
 
-  public DayView(Context context, Calendar calendar, DiaryStorageManager storageManager, MealseLogger log) {
+  public DayView(Context context, Calendar calendar, DiaryStorageManager storageManager,
+      MealseLogger log) {
     super(context);
     this.context = context;
     this.calendar = (Calendar) calendar.clone();
@@ -61,7 +82,8 @@ public class DayView extends LinearLayout {
 
   private void initViews() {
     scrollView = new ScrollView(context);
-    scrollView.setLayoutParams(new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    scrollView.setLayoutParams(
+        new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     scrollView.setFillViewport(true);
     addView(scrollView);
 
@@ -69,14 +91,16 @@ public class DayView extends LinearLayout {
     content.setOrientation(VERTICAL);
     int p = dp(16);
     content.setPadding(p, p, p, p);
-    content.setLayoutParams(new ViewGroup.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    content.setLayoutParams(
+        new ViewGroup.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     scrollView.addView(content);
 
     LinearLayout header = new LinearLayout(context);
     header.setOrientation(HORIZONTAL);
     header.setGravity(Gravity.CENTER);
     header.setPadding(0, 0, 0, dp(16));
-    header.setLayoutParams(new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    header.setLayoutParams(
+        new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
     Button prev = navButton("◀");
     prev.setOnClickListener(v -> shiftDay(-1));
@@ -87,7 +111,8 @@ public class DayView extends LinearLayout {
     dayInfoText.setTextColor(context.getColor(R.color.text_primary));
     dayInfoText.setTextSize(18);
     dayInfoText.setGravity(Gravity.CENTER);
-    dayInfoText.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+    dayInfoText
+        .setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
     header.addView(prev);
     header.addView(dayInfoText);
@@ -97,7 +122,8 @@ public class DayView extends LinearLayout {
     eventsContainer = new LinearLayout(context);
     eventsContainer.setOrientation(VERTICAL);
     eventsContainer.setPadding(0, dp(8), 0, dp(8));
-    eventsContainer.setLayoutParams(new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    eventsContainer.setLayoutParams(
+        new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     content.addView(eventsContainer);
 
     Button add = new Button(context);
@@ -105,13 +131,17 @@ public class DayView extends LinearLayout {
     add.setTextColor(context.getColor(R.color.on_accent));
     add.setBackgroundColor(context.getColor(R.color.accent));
     add.setPadding(dp(16), dp(12), dp(16), dp(12));
-    add.setOnClickListener(v -> { if (addEventListener != null) addEventListener.onAddEvent(); });
+    add.setOnClickListener(v -> {
+      if (addEventListener != null)
+        addEventListener.onAddEvent();
+    });
     content.addView(add);
 
     notesContainer = new LinearLayout(context);
     notesContainer.setOrientation(VERTICAL);
     notesContainer.setPadding(0, dp(12), 0, 0);
-    notesContainer.setLayoutParams(new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    notesContainer.setLayoutParams(
+        new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     content.addView(notesContainer);
   }
 
@@ -126,16 +156,19 @@ public class DayView extends LinearLayout {
   private void shiftDay(int delta) {
     calendar.add(Calendar.DAY_OF_MONTH, delta);
     updateDayView();
-    if (log != null) log.log("DayView shift " + delta + " → " + calendar.getTime());
-    if (dateChangedListener != null) dateChangedListener.onDateChanged(calendar);
+    if (log != null)
+      log.log("DayView shift " + delta + " → " + calendar.getTime());
+    if (dateChangedListener != null)
+      dateChangedListener.onDateChanged(calendar);
   }
 
   private void updateDayView() {
-    dayInfoText.setText(new SimpleDateFormat("dd MMMM yyyy, EEEE", Locale.getDefault())
-        .format(calendar.getTime()));
+    dayInfoText.setText(
+        new SimpleDateFormat("dd MMMM yyyy, EEEE", Locale.getDefault()).format(calendar.getTime()));
     updateEvents();
     updateNotes();
-    if (scrollView != null) scrollView.post(() -> scrollView.scrollTo(0, 0));
+    if (scrollView != null)
+      scrollView.post(() -> scrollView.scrollTo(0, 0));
   }
 
   private void updateEvents() {
@@ -143,7 +176,8 @@ public class DayView extends LinearLayout {
     long dayStart = DiaryDates.startOfDay(calendar.getTimeInMillis());
     // ★ выполненные тоже показываем (секция «Выполненные»)
     List<DiaryEvent> events = storageManager != null
-        ? storageManager.getEventsForDateWithCompleted(dayStart) : new ArrayList<>();
+        ? storageManager.getEventsForDateWithCompleted(dayStart)
+        : new ArrayList<>();
 
     if (events.isEmpty()) {
       TextView empty = new TextView(context);
@@ -157,8 +191,10 @@ public class DayView extends LinearLayout {
 
     List<DiaryEvent> active = new ArrayList<>();
     List<DiaryEvent> completed = new ArrayList<>();
-    for (DiaryEvent e : events) (e.isCompleted() ? completed : active).add(e);
-    for (DiaryEvent e : active) eventsContainer.addView(createEventCard(e));
+    for (DiaryEvent e : events)
+      (e.isCompleted() ? completed : active).add(e);
+    for (DiaryEvent e : active)
+      eventsContainer.addView(createEventCard(e));
     if (!completed.isEmpty()) {
       TextView divider = new TextView(context);
       divider.setText("--- Выполненные ---");
@@ -166,7 +202,8 @@ public class DayView extends LinearLayout {
       divider.setGravity(Gravity.CENTER);
       divider.setPadding(0, dp(16), 0, dp(8));
       eventsContainer.addView(divider);
-      for (DiaryEvent e : completed) eventsContainer.addView(createEventCard(e));
+      for (DiaryEvent e : completed)
+        eventsContainer.addView(createEventCard(e));
     }
   }
 
@@ -177,17 +214,21 @@ public class DayView extends LinearLayout {
     GradientDrawable bg = new GradientDrawable();
     bg.setCornerRadius(dp(8));
     bg.setColor(context.getColor(R.color.surface_alt));
-    if (event.isImportant()) bg.setStroke(dp(2), context.getColor(R.color.warning));
-    if (event.isCompleted()) bg.setStroke(dp(1), context.getColor(R.color.success));
+    if (event.isImportant())
+      bg.setStroke(dp(2), context.getColor(R.color.warning));
+    if (event.isCompleted())
+      bg.setStroke(dp(1), context.getColor(R.color.success));
     card.setBackground(bg);
-    LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
-        LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+    LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,
+        LayoutParams.WRAP_CONTENT);
     cardLp.bottomMargin = dp(6);
     card.setLayoutParams(cardLp);
 
     LinearLayout top = new LinearLayout(context);
     top.setOrientation(HORIZONTAL);
     top.setGravity(Gravity.CENTER_VERTICAL);
+    top.setLayoutParams(
+        new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
     TextView time = new TextView(context);
     time.setText(event.getDisplayTime());
@@ -198,49 +239,64 @@ public class DayView extends LinearLayout {
 
     TextView title = new TextView(context);
     String t = event.getTitle();
-    if (event.isImportant()) t = "⭐ " + t;
-    if (event.isCompleted()) t = "✓ " + t;
+    if (event.isImportant())
+      t = "⭐ " + t;
+    if (event.isCompleted())
+      t = "✓ " + t;
     title.setText(t);
-    title.setTextColor(context.getColor(event.isCompleted() ? R.color.success : R.color.text_primary));
+    title.setTextColor(
+        context.getColor(event.isCompleted() ? R.color.success : R.color.text_primary));
     title.setTextSize(15);
+    title.setMaxLines(2);
+    title.setEllipsize(android.text.TextUtils.TruncateAt.END);
     title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
     top.addView(title);
 
+    if (event.isActive()) {
+      top.addView(iconButton("✅", R.color.success, v -> {
+        if (eventCompleteListener != null)
+          eventCompleteListener.onEventComplete(event);
+      }));
+    }
+    top.addView(iconButton("✏️", R.color.accent, v -> {
+      if (eventEditListener != null)
+        eventEditListener.onEventEdit(event);
+    }));
+    top.addView(iconButton("🗑️", R.color.danger, v -> {
+      if (eventDeleteListener != null)
+        eventDeleteListener.onEventDelete(event);
+    }));
+    card.addView(top);
+
+    // ★ Повтор — отдельной строкой под заголовком, не выталкивает кнопки за экран
     if (event.isRepeating() && event.isActive()) {
       TextView rep = new TextView(context);
       rep.setText("🔄 " + event.getRepeatDisplay()
           + (event.getOccurrenceCount() > 0 ? " #" + (event.getOccurrenceCount() + 1) : ""));
       rep.setTextColor(context.getColor(R.color.warning));
       rep.setTextSize(11);
-      rep.setPadding(0, 0, dp(8), 0);
-      top.addView(rep);
+      rep.setMaxLines(1);
+      rep.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      rep.setPadding(dp(12), dp(2), 0, 0);
+      card.addView(rep);
     }
-
-    if (event.isActive()) {
-      top.addView(iconButton("✅", R.color.success, v -> {
-        if (eventCompleteListener != null) eventCompleteListener.onEventComplete(event);
-      }));
-    }
-    top.addView(iconButton("✏️", R.color.accent, v -> {
-      if (eventEditListener != null) eventEditListener.onEventEdit(event);
-    }));
-    top.addView(iconButton("🗑️", R.color.danger, v -> {
-      if (eventDeleteListener != null) eventDeleteListener.onEventDelete(event);
-    }));
-    card.addView(top);
 
     if (event.getDescription() != null && !event.getDescription().isEmpty()) {
       TextView desc = new TextView(context);
       desc.setText(event.getDescription());
       desc.setTextColor(context.getColor(R.color.text_secondary));
       desc.setTextSize(12);
+      desc.setMaxLines(4);
+      desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
       desc.setPadding(dp(12), dp(4), 0, 0);
       card.addView(desc);
     }
 
     StringBuilder icons = new StringBuilder();
-    if (event.isHasSoundReminder()) icons.append("🔊 ");
-    if (event.isHasVisualReminder()) icons.append("👁️ ");
+    if (event.isHasSoundReminder())
+      icons.append("🔊 ");
+    if (event.isHasVisualReminder())
+      icons.append("👁️ ");
     if (event.isRepeating() && event.getRepeatEndDate() > 0) {
       icons.append("до ").append(new SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
           .format(new java.util.Date(event.getRepeatEndDate())));
@@ -276,7 +332,8 @@ public class DayView extends LinearLayout {
       notesContainer.addView(createAddNoteItem());
     } else {
       notesContainer.addView(notesHeader());
-      for (DiaryNote n : notes) notesContainer.addView(createNoteItem(n));
+      for (DiaryNote n : notes)
+        notesContainer.addView(createNoteItem(n));
     }
   }
 
@@ -307,7 +364,10 @@ public class DayView extends LinearLayout {
     t.setTextSize(14);
     t.setLayoutParams(new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
     item.addView(t);
-    item.setOnClickListener(v -> { if (noteClickListener != null) noteClickListener.onNoteClick(); });
+    item.setOnClickListener(v -> {
+      if (noteClickListener != null)
+        noteClickListener.onNoteClick();
+    });
     return item;
   }
 
@@ -322,22 +382,21 @@ public class DayView extends LinearLayout {
     item.setBackground(bg);
     item.setClickable(true);
     item.setFocusable(true);
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-        LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,
+        LayoutParams.WRAP_CONTENT);
     lp.bottomMargin = dp(6);
     item.setLayoutParams(lp);
 
     item.addView(iconButton("✏️", R.color.accent, v -> showRenameNoteDialog(note)));
-    item.addView(iconButton("🗑️", R.color.danger, v -> new AlertDialog.Builder(context)
-        .setTitle("Удаление заметки")
-        .setMessage("Удалить заметку \"" + note.getTitle() + "\"?")
-        .setPositiveButton("Удалить", (d, w) -> {
-          if (storageManager != null && storageManager.deleteNote(note.getFileName())) {
-            Toast.makeText(context, "✅ Заметка удалена", Toast.LENGTH_SHORT).show();
-            updateNotes();
-          }
-        })
-        .setNegativeButton("Отмена", null).show()));
+    item.addView(iconButton("🗑️", R.color.danger,
+        v -> new AlertDialog.Builder(context).setTitle("Удаление заметки")
+            .setMessage("Удалить заметку \"" + note.getTitle() + "\"?")
+            .setPositiveButton("Удалить", (d, w) -> {
+              if (storageManager != null && storageManager.deleteNote(note.getFileName())) {
+                Toast.makeText(context, "✅ Заметка удалена", Toast.LENGTH_SHORT).show();
+                updateNotes();
+              }
+            }).setNegativeButton("Отмена", null).show()));
 
     LinearLayout texts = new LinearLayout(context);
     texts.setOrientation(VERTICAL);
@@ -366,7 +425,8 @@ public class DayView extends LinearLayout {
 
     final String noteFile = note.getFileName();
     item.setOnClickListener(v -> {
-      if (noteItemClickListener != null) noteItemClickListener.onNoteItemClick(noteFile);
+      if (noteItemClickListener != null)
+        noteItemClickListener.onNoteItemClick(noteFile);
     });
     return item;
   }
@@ -391,19 +451,38 @@ public class DayView extends LinearLayout {
             updateNotes();
             Toast.makeText(context, "✅ Заметка переименована", Toast.LENGTH_SHORT).show();
           }
-        })
-        .setNegativeButton("Отмена", null).show();
+        }).setNegativeButton("Отмена", null).show();
   }
 
   private int dp(int v) {
     return Math.round(v * context.getResources().getDisplayMetrics().density);
   }
 
-  public void setOnAddEventListener(OnAddEventListener l) { this.addEventListener = l; }
-  public void setOnNoteClickListener(OnNoteClickListener l) { this.noteClickListener = l; }
-  public void setOnNoteItemClickListener(OnNoteItemClickListener l) { this.noteItemClickListener = l; }
-  public void setOnEventEditListener(OnEventEditListener l) { this.eventEditListener = l; }
-  public void setOnEventDeleteListener(OnEventDeleteListener l) { this.eventDeleteListener = l; }
-  public void setOnEventCompleteListener(OnEventCompleteListener l) { this.eventCompleteListener = l; }
-  public void setOnDateChangedListener(OnDateChangedListener l) { this.dateChangedListener = l; }
+  public void setOnAddEventListener(OnAddEventListener l) {
+    this.addEventListener = l;
+  }
+
+  public void setOnNoteClickListener(OnNoteClickListener l) {
+    this.noteClickListener = l;
+  }
+
+  public void setOnNoteItemClickListener(OnNoteItemClickListener l) {
+    this.noteItemClickListener = l;
+  }
+
+  public void setOnEventEditListener(OnEventEditListener l) {
+    this.eventEditListener = l;
+  }
+
+  public void setOnEventDeleteListener(OnEventDeleteListener l) {
+    this.eventDeleteListener = l;
+  }
+
+  public void setOnEventCompleteListener(OnEventCompleteListener l) {
+    this.eventCompleteListener = l;
+  }
+
+  public void setOnDateChangedListener(OnDateChangedListener l) {
+    this.dateChangedListener = l;
+  }
 }

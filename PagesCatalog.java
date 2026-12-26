@@ -7,10 +7,7 @@ import java.util.Calendar;
 import java.util.List;
 
 /**
- * Единственное место, где описываются страницы и карточки.
- * ★ Страница 2 (индекс 1 — свайп СЛЕВА НАПРАВО от стартовой центральной страницы):
- *   карточки «Календарь» и «Ежедневник» (перенос из Barsic).
- * ★ Подзаголовки карточек показывают события на сегодня — «сообщения» главного экрана.
+ * Единственное место, где описываются страницы и карточки. ★ Страница 2 (индекс 1 — свайп СЛЕВА НАПРАВО от стартовой центральной страницы): карточки «Календарь» и «Ежедневник» (перенос из Barsic). ★ Подзаголовки карточек показывают события на сегодня — «сообщения» главного экрана.
  */
 public final class PagesCatalog {
 
@@ -48,11 +45,12 @@ public final class PagesCatalog {
     }
   }
 
-  private PagesCatalog() {}
+  private PagesCatalog() {
+  }
 
   public static List<Page> build() {
     List<Page> pages = new ArrayList<>();
-    for (int p = 0; p < 6; p++) {
+    for (int p = 0; p < 7; p++) { // было: p < 6
       Card[] cards = new Card[4];
       for (int c = 0; c < 4; c++) {
         cards[c] = new Card("Стр. " + (p + 1) + " · Карточка " + (c + 1),
@@ -61,8 +59,13 @@ public final class PagesCatalog {
       pages.add(new Page("Страница " + (p + 1), cards));
     }
 
+    // ★ Электродвигатели — на странице 1 (после календаря и ежедневника)
+    pages.get(0).cards[0] = new Card("Электродвигатели", "Справочник двигателей", "⚡",
+        MotorListActivity.class);
+
     // ★ Страница 2 (индекс 1): свайп слева направо от центра — Календарь и Ежедневник
-    pages.get(1).cards[0] = new Card("Календарь", "Планирование событий", "📅", CalendarActivity.class);
+    pages.get(1).cards[0] = new Card("Календарь", "Планирование событий", "📅",
+        CalendarActivity.class);
     pages.get(1).cards[1] = new Card("Ежедневник", "Заметки и события", "📔", DiaryActivity.class);
 
     // Страница 3 (стартовая, индекс 2) — меню
@@ -72,7 +75,8 @@ public final class PagesCatalog {
         WifiDirectActivity.class);
 
     // Страница 4 — текстовый редактор
-    pages.get(3).cards[0] = new Card("Текстовый редактор", "Новый документ", "📝", MAS_TextEditor.class);
+    pages.get(3).cards[0] = new Card("Текстовый редактор", "Новый документ", "📝",
+        MAS_TextEditor.class);
 
     // Страница 5 — изображения
     pages.get(4).cards[0] = new Card("Просмотр фото", "Пустой экран · меню «Открыть»", "🖼",
@@ -82,14 +86,20 @@ public final class PagesCatalog {
     pages.get(5).cards[0] = new Card("Видеоплеер", "Пустой экран · «Открыть» / «Все видео»", "🎬",
         MAS_VideoPlayerActivity.class);
 
+    // Страница 7 — аудио
+    pages.get(6).cards[0] = new Card("Аудиоплеер", "Пустой экран · «Открыть» / «Все аудио»", "🎵",
+        MAS_AudioPlayerActivity.class);
+
     return pages;
   }
 
   /** Сборка с живыми подзаголовками календарных карточек (события на сегодня). */
   public static List<Page> build(Context context) {
     List<Page> pages = build();
-    pages.get(1).cards[0] = new Card("Календарь", calendarSubtitle(context), "📅", CalendarActivity.class);
-    pages.get(1).cards[1] = new Card("Ежедневник", diarySubtitle(context), "📔", DiaryActivity.class);
+    pages.get(1).cards[0] = new Card("Календарь", calendarSubtitle(context), "📅",
+        CalendarActivity.class);
+    pages.get(1).cards[1] = new Card("Ежедневник", diarySubtitle(context), "📔",
+        DiaryActivity.class);
     return pages;
   }
 

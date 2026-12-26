@@ -78,10 +78,9 @@ public class CalendarReminderReceiver extends BroadcastReceiver {
     // «Без звука» → беззвучный канал, иначе канал с выбранной в настройках мелодией.
     // На Android 8+ именно канал определяет звук; setSound() самого уведомления системой игнорируется.
     String channelId = NotificationHelper.channelForSound(reminderSound);
-    NotificationCompat.Builder b = new NotificationCompat.Builder(context,
-        NotificationHelper.SOUND_CHANNEL_ID).setSmallIcon(android.R.drawable.ic_menu_today)
-        .setContentTitle("🔔 " + title).setContentText(content)
-        .setStyle(new NotificationCompat.BigTextStyle().bigText(content))
+    NotificationCompat.Builder b = new NotificationCompat.Builder(context, channelId)
+        .setSmallIcon(android.R.drawable.ic_menu_today).setContentTitle("🔔 " + title)
+        .setContentText(content).setStyle(new NotificationCompat.BigTextStyle().bigText(content))
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setCategory(NotificationCompat.CATEGORY_ALARM)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC) // ★ видно на локскрине

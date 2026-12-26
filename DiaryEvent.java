@@ -242,7 +242,7 @@ public class DiaryEvent implements Serializable {
       case "weekly":
         return "Еженедельно";
       case "weekdays":
-        return "Дни недели: " + getWeekdaysDisplay();
+        return "" + getWeekdaysDisplay();
       case "workdays":
         return "Рабочие дни (Пн-Пт)"; // legacy — старые записи
       case "monthly":

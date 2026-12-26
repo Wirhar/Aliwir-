@@ -86,8 +86,7 @@ public class DiaryActivity extends BaseActivity {
     NotificationHelper.ensureChannels(this);
     requestNotificationPermission();
     openEventFromWidget(getIntent());
-    openEventFromWidget(getIntent());
-
+    
     contentContainer.post(() -> {
       applyView(ViewMode.MONTH);
       highlightNavButton(btnMonth);
@@ -566,7 +565,6 @@ public class DiaryActivity extends BaseActivity {
     storageManager.processPendingRepeatingEvents();
     CalendarSync.syncDiaryToCalendar(this);
     CalendarSync.scheduleAllFutureReminders(this); // ★ идемпотентно: FLAG_UPDATE_CURRENT перезапишет те же PendingIntent
-    DiaryWidgetUpdater.updateAll(this);
     DiaryWidgetUpdater.updateAll(this);
     refreshNotesFromFiles();
     applyView(currentMode); // дата сохраняется — currentCalendar синхронизирован с видами

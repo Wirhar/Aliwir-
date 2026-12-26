@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/menu_add_motor"
+        android:title="➕ Добавить"
+        android:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/menu_import_json"
+        android:title="📂 Импорт JSON"
+        android:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_refresh"
+        android:title="🔄 Обновить"
+        android:showAsAction="never" />
+
+    <!-- ★ Бекап / восстановление -->
+    <item
+        android:id="@+id/menu_backup"
+        android:title="💾 Создать бекап"
+        android:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_restore"
+        android:title="📂 Восстановить из бекапа"
+        android:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_delete_all"
+        android:title="🗑️ Удалить все"
+        android:showAsAction="never" />
+
+</menu>

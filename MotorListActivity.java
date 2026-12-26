@@ -53,9 +53,12 @@ public class MotorListActivity extends BaseActivity {
     log = MealseLogger.get(this, TAG);
     log.log("onCreate");
 
+     // ★ Toolbar обязателен: тема NoActionBar, без него меню не появится
+    android.widget.Toolbar toolbar = findViewById(R.id.motor_toolbar);
+    setSupportActionBar(toolbar);
     if (getSupportActionBar() != null) {
-      getSupportActionBar().setTitle("⚡ Электродвигатели");
-      getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        getSupportActionBar().setTitle("⚡ Электродвигатели");
+        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
     }
 
     storageManager = new MotorStorageManager(this);

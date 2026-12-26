@@ -43,8 +43,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    
-        <!-- ★ Звонки: камера/микрофон -->
+
+    <!-- ★ Звонки: камера/микрофон -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -192,8 +192,8 @@
         <activity
             android:name=".IncomingCallActivity"
             android:exported="false" />
-        
-                <!-- ★ Звонки (перенос из Mealse) -->
+
+        <!-- ★ Звонки (перенос из Mealse) -->
         <activity
             android:name=".CallActivity"
             android:exported="false"
@@ -209,6 +209,20 @@
             android:turnScreenOn="true"
             android:taskAffinity=""
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode|density" />
+
+        <!-- ★ Электродвигатели (перенос из Barsic) -->
+        <activity
+            android:name=".MotorListActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Mealse.NoActionBar" />
+
+        <activity
+            android:name=".MotorEditorActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Mealse.NoActionBar" />
 
         <service
             android:name=".CallService"
@@ -244,11 +258,13 @@
                 android:resource="@xml/diary_widget_info" />
         </receiver>
 
-        <service android:name=".ServerService"
-                 android:exported="false"
-                 android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                      android:value="Local P2P messenger: listening for messages/files over Wi-Fi Direct / LAN without push services" />
+        <service
+            android:name=".ServerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local P2P messenger: listening for messages/files over Wi-Fi Direct / LAN without push services" />
         </service>
 
         <!-- HTTP-сигналы/доставка (константы ACTION_SIGNAL использует MealseApp) -->

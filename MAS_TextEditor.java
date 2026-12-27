@@ -80,6 +80,14 @@ public class MAS_TextEditor extends BaseActivity {
   private int currentFontSize = 14;
   private boolean showLineNumbers = true;
   private boolean spanWarnShown = false;
+  // ★ Undo / Redo
+  private EditHistoryManager history;
+  private boolean applyingHistory = false;
+  private final android.os.Handler historyHandler = new android.os.Handler(
+      android.os.Looper.getMainLooper());
+  private Runnable pendingPush;
+  private static final long PUSH_DELAY_MS = 600;
+  private static final int MAX_HISTORY = 30;
 
   // ============================================================
   // Статические методы запуска
@@ -148,6 +156,11 @@ public class MAS_TextEditor extends BaseActivity {
 
     currentFile = newDoc ? null : new File(path);
 
+    String sessionKey = currentFile != null
+        ? "f_" + Math.abs(currentFile.getAbsolutePath().hashCode())
+        : "new_" + System.currentTimeMillis();
+    history = new EditHistoryManager(this, sessionKey, MAX_HISTORY);
+
     if (readOnly) {
       content.setFocusable(false);
       content.setClickable(false);
@@ -181,6 +194,7 @@ public class MAS_TextEditor extends BaseActivity {
       loadFile();
     }
     setupWatcher();
+    history.push(content.getText().toString(), EditHistoryManager.TEXT_CODEC); // базовый снапшот
 
     if (getSupportActionBar() != null) {
       getSupportActionBar().setSubtitle(newDoc ? "Новый документ" : currentFile.getName());
@@ -252,6 +266,8 @@ public class MAS_TextEditor extends BaseActivity {
           invalidateOptionsMenu();
         }
         updateLineNumbers();
+        if (!applyingHistory)
+          schedulePush();
       }
 
       @Override
@@ -261,6 +277,60 @@ public class MAS_TextEditor extends BaseActivity {
           applyUnderline();
       }
     });
+  }
+
+  // ==================== ★ Undo / Redo ====================
+
+  private void schedulePush() {
+    if (pendingPush != null)
+      historyHandler.removeCallbacks(pendingPush);
+    pendingPush = () -> {
+      if (!readOnly && !applyingHistory && history != null) {
+        history.push(content.getText().toString(), EditHistoryManager.TEXT_CODEC);
+        invalidateOptionsMenu();
+      }
+    };
+    historyHandler.postDelayed(pendingPush, PUSH_DELAY_MS);
+  }
+
+  private void flushPendingPush() {
+    if (pendingPush != null) {
+      historyHandler.removeCallbacks(pendingPush);
+      pendingPush.run();
+      pendingPush = null;
+    }
+  }
+
+  private void doUndo() {
+    flushPendingPush();
+    String prev = history.undo(EditHistoryManager.TEXT_CODEC);
+    if (prev != null)
+      applyHistoryText(prev);
+    else
+      toast("Нечего отменять");
+    invalidateOptionsMenu();
+  }
+
+  private void doRedo() {
+    String next = history.redo(EditHistoryManager.TEXT_CODEC);
+    if (next != null)
+      applyHistoryText(next);
+    else
+      toast("Нечего возвращать");
+    invalidateOptionsMenu();
+  }
+
+  private void applyHistoryText(String text) {
+    applyingHistory = true;
+    int cursor = Math.max(0, Math.min(content.getSelectionStart(), text.length()));
+    content.setText(text);
+    content.setSelection(cursor);
+    applyingHistory = false;
+    isModified = originalContent != null && !text.equals(originalContent);
+    updateToolbarSubtitle();
+    updateLineNumbers();
+    if (underlineColor != NO_UNDERLINE)
+      applyUnderline();
   }
 
   private void updateLineNumbers() {
@@ -313,6 +383,17 @@ public class MAS_TextEditor extends BaseActivity {
     if (rename != null)
       rename.setVisible(!readOnly && currentFile != null);
 
+    MenuItem undo = menu.findItem(R.id.te_action_undo);
+    MenuItem redo = menu.findItem(R.id.te_action_redo);
+    if (undo != null) {
+      undo.setVisible(!readOnly);
+      undo.setEnabled(history != null && history.canUndo());
+    }
+    if (redo != null) {
+      redo.setVisible(!readOnly);
+      redo.setEnabled(history != null && history.canRedo());
+    }
+
     MenuItem ln = menu.findItem(R.id.te_action_line_numbers);
     if (ln != null)
       ln.setChecked(showLineNumbers);
@@ -325,6 +406,14 @@ public class MAS_TextEditor extends BaseActivity {
     int id = item.getItemId();
     if (id == android.R.id.home) {
       tryExit();
+      return true;
+    }
+    if (id == R.id.te_action_undo) {
+      doUndo();
+      return true;
+    }
+    if (id == R.id.te_action_redo) {
+      doRedo();
       return true;
     }
     if (id == R.id.te_action_open) {
@@ -462,7 +551,13 @@ public class MAS_TextEditor extends BaseActivity {
     content.setClickable(true);
     content.setFocusableInTouchMode(true);
     content.setCursorVisible(true);
+    applyingHistory = true;
     loadFile();
+    applyingHistory = false;
+    if (history != null) {
+      history.clear();
+      history.push(content.getText().toString(), EditHistoryManager.TEXT_CODEC);
+    }
     isModified = false;
     if (getSupportActionBar() != null) {
       getSupportActionBar().setTitle("Редактор");
@@ -795,6 +890,14 @@ public class MAS_TextEditor extends BaseActivity {
   @Override
   public void onBackPressed() {
     tryExit();
+  }
+
+  @Override
+  protected void onDestroy() {
+    super.onDestroy();
+    historyHandler.removeCallbacksAndMessages(null);
+    if (history != null)
+      history.close();
   }
 
   private void toast(String msg) {

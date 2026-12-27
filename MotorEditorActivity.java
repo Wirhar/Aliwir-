@@ -24,7 +24,6 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.Spinner;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -45,6 +44,11 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Редактор электродвигателя (перенос из Barsic → Aliwir/BaseActivity).
+ *
+ * ★ Режимы: существующая запись открывается в MODE_VIEW (read-only) с копированием по секциям и целиком; кнопка «Редактировать» переводит в MODE_EDIT. ★ Мультивыбор фото: галерея (EXTRA_ALLOW_MULTIPLE) + FileManagerActivity (EXTRA_PICKED_PATHS). ★ Toolbar обязателен (тема NoActionBar отключает системный ActionBar).
+ */
 public class MotorEditorActivity extends BaseActivity {
 
   private static final String TAG = "MotorEditor";
@@ -53,6 +57,9 @@ public class MotorEditorActivity extends BaseActivity {
   private static final int REQ_FILE_PHOTO = 6003;
   private static final int MAX_PHOTOS = 12;
   private static final DecimalFormat df = new DecimalFormat("#.##");
+
+  private static final int MODE_VIEW = 0, MODE_EDIT = 1;
+  private int currentMode = MODE_EDIT;
 
   private static final String[] MOTOR_TYPES = { "Асинхронный трёхфазный", "Синхронный",
       "Двигатель постоянного тока" };
@@ -63,12 +70,7 @@ public class MotorEditorActivity extends BaseActivity {
   private static final String[] MOUNTING_TYPES = { "На лапах (IM B3)", "На фланце (IM B5)",
       "Комбинированный (IM B35)" };
 
-  // ★ Режимы
-  private static final int MODE_VIEW = 0;
-  private static final int MODE_EDIT = 1;
-  private int currentMode = MODE_EDIT;
-
-  // Views — поля
+  // Поля
   private EditText brandInput, powerInput, efficiencyInput, powerFactorInput;
   private EditText currentStarInput, voltageStarInput, currentDeltaInput, voltageDeltaInput;
   private EditText weightInput, bearingFrontInput, bearingRearInput;
@@ -83,7 +85,7 @@ public class MotorEditorActivity extends BaseActivity {
   private EditText armatureCurrentInput, excitationCurrentInput;
   private EditText armatureVoltageInput, excitationVoltageInput;
 
-  // Views — кнопки
+  // Кнопки
   private Button saveButton, deleteButton, addPhotosButton;
   private Button btnEdit, btnCopyAll;
   private ImageButton sectionCopyBasic, sectionCopyElectric, sectionCopyMechanic, sectionCopyMount;
@@ -96,18 +98,14 @@ public class MotorEditorActivity extends BaseActivity {
   private ElectricMotor motor;
   private String motorId;
   private boolean isNewMotor;
-  private List<String> photoPaths = new ArrayList<>();
+  private final List<String> photoPaths = new ArrayList<>();
   private PhotoAdapter photoAdapter;
   private String currentPhotoPath;
 
-  /** Все EditText для переключения режима. */
   private List<EditText> allInputs;
-  /** Все Spinner для переключения режима. */
   private List<Spinner> allSpinners;
 
-  // ============================================================
-  // Lifecycle
-  // ============================================================
+  // ==================== Lifecycle ====================
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -129,13 +127,12 @@ public class MotorEditorActivity extends BaseActivity {
     if (motorId != null && !motorId.isEmpty()) {
       loadMotor(motorId);
       isNewMotor = false;
-      switchMode(MODE_VIEW); // ★ существующий → просмотр
+      switchMode(MODE_VIEW);
     } else {
       motor = new ElectricMotor();
       isNewMotor = true;
-      switchMode(MODE_EDIT); // ★ новый → редактирование
+      switchMode(MODE_EDIT);
     }
-
     setupListeners();
     updateUI();
   }
@@ -156,9 +153,7 @@ public class MotorEditorActivity extends BaseActivity {
       storageManager.close();
   }
 
-  // ============================================================
-  // Init
-  // ============================================================
+  // ==================== Init ====================
 
   private void initViews() {
     brandInput = findViewById(R.id.editorBrand);
@@ -203,7 +198,6 @@ public class MotorEditorActivity extends BaseActivity {
     addPhotosButton = findViewById(R.id.editorAddPhotos);
     photosRecyclerView = findViewById(R.id.editorPhotosRecyclerView);
     photosContainer = findViewById(R.id.editorPhotosContainer);
-
     btnEdit = findViewById(R.id.btnEdit);
     btnCopyAll = findViewById(R.id.btnCopyAll);
     sectionCopyBasic = findViewById(R.id.sectionCopyBasic);
@@ -218,7 +212,6 @@ public class MotorEditorActivity extends BaseActivity {
     }
   }
 
-  /** Собирает все EditText и Spinner для массового переключения enabled/focusable. */
   private void collectEditableFields() {
     allInputs = new ArrayList<>();
     allInputs.add(brandInput);
@@ -292,14 +285,10 @@ public class MotorEditorActivity extends BaseActivity {
       deleteButton.setOnClickListener(v -> confirmDelete());
     if (addPhotosButton != null)
       addPhotosButton.setOnClickListener(v -> showPhotoSourceDialog());
-
-    // ★ Переключение режимов
     if (btnEdit != null)
       btnEdit.setOnClickListener(v -> switchMode(MODE_EDIT));
     if (btnCopyAll != null)
-      btnCopyAll.setOnClickListener(v -> copyAllToClipboard());
-
-    // ★ Копирование секций
+      btnCopyAll.setOnClickListener(v -> copyAll());
     if (sectionCopyBasic != null)
       sectionCopyBasic.setOnClickListener(v -> copySectionBasic());
     if (sectionCopyElectric != null)
@@ -333,32 +322,24 @@ public class MotorEditorActivity extends BaseActivity {
       });
   }
 
-  // ============================================================
-  // ★ Переключение режимов VIEW / EDIT
-  // ============================================================
+  // ==================== Режимы VIEW / EDIT ====================
 
   private void switchMode(int mode) {
     currentMode = mode;
     boolean editing = mode == MODE_EDIT;
 
-    // Поля
-    for (EditText et : allInputs) {
+    for (EditText et : allInputs)
       if (et != null) {
         et.setEnabled(editing);
         et.setFocusable(editing);
         et.setFocusableInTouchMode(editing);
       }
-    }
-    for (Spinner sp : allSpinners) {
+    for (Spinner sp : allSpinners)
       if (sp != null)
         sp.setEnabled(editing);
-    }
 
-    // Фото
     if (addPhotosButton != null)
       addPhotosButton.setVisibility(editing ? View.VISIBLE : View.GONE);
-
-    // Нижняя панель
     if (btnEdit != null)
       btnEdit.setVisibility(editing ? View.GONE : View.VISIBLE);
     if (btnCopyAll != null)
@@ -368,7 +349,6 @@ public class MotorEditorActivity extends BaseActivity {
     if (deleteButton != null)
       deleteButton.setVisibility((editing && !isNewMotor) ? View.VISIBLE : View.GONE);
 
-    // Кнопки копирования секций — видны только в режиме просмотра
     int secVis = editing ? View.GONE : View.VISIBLE;
     if (sectionCopyBasic != null)
       sectionCopyBasic.setVisibility(secVis);
@@ -379,17 +359,13 @@ public class MotorEditorActivity extends BaseActivity {
     if (sectionCopyMount != null)
       sectionCopyMount.setVisibility(secVis);
 
-    // Заголовок
-    if (getSupportActionBar() != null) {
+    if (getSupportActionBar() != null)
       getSupportActionBar().setTitle(editing
           ? (isNewMotor ? "⚡ Новый двигатель" : "✏️ Редактирование")
           : "⚡ " + (motor != null && motor.getBrand() != null ? motor.getBrand() : "Двигатель"));
-    }
   }
 
-  // ============================================================
-  // Загрузка / UI
-  // ============================================================
+  // ==================== Загрузка / UI ====================
 
   private void loadMotor(String id) {
     motor = storageManager.getMotorById(id);
@@ -408,7 +384,7 @@ public class MotorEditorActivity extends BaseActivity {
       return;
     setText(brandInput, motor.getBrand());
     setText(powerInput, motor.getPower() > 0 ? df.format(motor.getPower()) : "");
-    selectSpinner(rpmSpinner, ElectricMotor.STANDARD_RPM, motor.getRpm());
+    selectSpinnerInt(rpmSpinner, ElectricMotor.STANDARD_RPM, motor.getRpm());
     selectSpinnerStr(typeSpinner, MOTOR_TYPES, motor.getMotorType());
     setText(efficiencyInput, motor.getEfficiency() > 0 ? df.format(motor.getEfficiency()) : "");
     setText(powerFactorInput, motor.getPowerFactor() > 0 ? df.format(motor.getPowerFactor()) : "");
@@ -467,7 +443,8 @@ public class MotorEditorActivity extends BaseActivity {
 
   private void updateElectricalBlocks() {
     String t = getSpinnerStr(typeSpinner);
-    boolean sync = t.contains("Синхронный"), dc = t.equals("Двигатель постоянного тока");
+    boolean sync = t.contains("Синхронный");
+    boolean dc = t.equals("Двигатель постоянного тока");
     setVis(findViewById(R.id.connectionBlock), sync || (!sync && !dc));
     setVis(findViewById(R.id.syncBlock), sync);
     setVis(findViewById(R.id.dcBlock), dc);
@@ -489,9 +466,7 @@ public class MotorEditorActivity extends BaseActivity {
       v.setVisibility(visible ? View.VISIBLE : View.GONE);
   }
 
-  // ============================================================
-  // ★ Копирование
-  // ============================================================
+  // ==================== Копирование ====================
 
   private void copyToClipboard(String label, String text) {
     if (text == null || text.isEmpty()) {
@@ -516,14 +491,11 @@ public class MotorEditorActivity extends BaseActivity {
   }
 
   private void copySectionBasic() {
-    StringBuilder sb = new StringBuilder("📋 Основные параметры\n");
-    sb.append("Марка: ").append(val(brandInput)).append("\n");
-    sb.append("Мощность: ").append(val(powerInput)).append(" кВт\n");
-    sb.append("Обороты: ").append(sval(rpmSpinner)).append(" об/мин\n");
-    sb.append("Тип: ").append(sval(typeSpinner)).append("\n");
-    sb.append("Режим работы: ").append(sval(operationModeSpinner)).append("\n");
-    sb.append("Климат: ").append(sval(climateTypeSpinner));
-    copyToClipboard("Основные параметры", sb.toString());
+    String sb = "📋 Основные параметры\n" + "Марка: " + val(brandInput) + "\n" + "Мощность: "
+        + val(powerInput) + " кВт\n" + "Обороты: " + sval(rpmSpinner) + " об/мин\n" + "Тип: "
+        + sval(typeSpinner) + "\n" + "Режим работы: " + sval(operationModeSpinner) + "\n"
+        + "Климат: " + sval(climateTypeSpinner);
+    copyToClipboard("Основные параметры", sb);
   }
 
   private void copySectionElectric() {
@@ -551,38 +523,26 @@ public class MotorEditorActivity extends BaseActivity {
   }
 
   private void copySectionMechanic() {
-    StringBuilder sb = new StringBuilder("🔧 Механические параметры\n");
-    sb.append("IP: ").append(sval(ipSpinner)).append("\n");
-    sb.append("Масса: ").append(val(weightInput)).append(" кг\n");
-    sb.append("Подшипник: ").append(sval(bearingTypeSpinner)).append("\n");
-    sb.append("Монтаж: ").append(sval(mountingSpinner)).append("\n");
-    sb.append("Подшипник перед: ").append(val(bearingFrontInput)).append("\n");
-    sb.append("Подшипник зад: ").append(val(bearingRearInput)).append("\n");
-    sb.append("Вал Ø: ").append(val(shaftDiameterInput)).append(" мм\n");
-    sb.append("Вал L: ").append(val(shaftLengthInput)).append(" мм\n");
-    sb.append("Шпонка ширина: ").append(val(keywayWidthInput)).append(" мм\n");
-    sb.append("Шпонка глубина: ").append(val(keywayDepthInput)).append(" мм\n");
-    sb.append("Отверстия Ø: ").append(val(mountingHoleDiameterInput)).append(" мм");
-    copyToClipboard("Механические параметры", sb.toString());
+    String sb = "🔧 Механические параметры\n" + "IP: " + sval(ipSpinner) + "\n" + "Масса: "
+        + val(weightInput) + " кг\n" + "Подшипник: " + sval(bearingTypeSpinner) + "\n" + "Монтаж: "
+        + sval(mountingSpinner) + "\n" + "Подшипник перед: " + val(bearingFrontInput) + "\n"
+        + "Подшипник зад: " + val(bearingRearInput) + "\n" + "Вал Ø: " + val(shaftDiameterInput)
+        + " мм\n" + "Вал L: " + val(shaftLengthInput) + " мм\n" + "Шпонка ширина: "
+        + val(keywayWidthInput) + " мм\n" + "Шпонка глубина: " + val(keywayDepthInput) + " мм\n"
+        + "Отверстия Ø: " + val(mountingHoleDiameterInput) + " мм";
+    copyToClipboard("Механические параметры", sb);
   }
 
   private void copySectionMount() {
-    StringBuilder sb = new StringBuilder("📏 Монтажные размеры\n");
-    sb.append("Расст. крышка-отв.: ").append(val(mountingHoleDistanceInput)).append(" мм\n");
-    sb.append("Ширина между отв.: ").append(val(mountingHoleWidthInput)).append(" мм\n");
-    sb.append("Длина между отв.: ").append(val(mountingHoleLengthInput)).append(" мм\n");
-    sb.append("Высота центра: ").append(val(centerHeightInput)).append(" мм\n");
-    sb.append("Фланец Ø: ").append(val(flangeDiameterInput)).append(" мм");
-    copyToClipboard("Монтажные размеры", sb.toString());
+    String sb = "📏 Монтажные размеры\n" + "Расст. крышка-отв.: " + val(mountingHoleDistanceInput)
+        + " мм\n" + "Ширина между отв.: " + val(mountingHoleWidthInput) + " мм\n"
+        + "Длина между отв.: " + val(mountingHoleLengthInput) + " мм\n" + "Высота центра: "
+        + val(centerHeightInput) + " мм\n" + "Фланец Ø: " + val(flangeDiameterInput) + " мм";
+    copyToClipboard("Монтажные размеры", sb);
   }
 
-  private void copyAllToClipboard() {
+  private void copyAll() {
     StringBuilder sb = new StringBuilder();
-    sb.append("⚡ ").append(val(brandInput)).append("\n\n");
-    // Собираем текст всех секций без заголовков-эмодзи дублированием
-    copySectionBasic(); // копирует в буфер последовательно — нет, нужен единый текст
-    // Сформируем единый текст
-    sb.setLength(0);
     sb.append("⚡ ").append(val(brandInput)).append("\n\n");
     sb.append("📋 Основные параметры\n");
     sb.append("Марка: ").append(val(brandInput)).append("\n");
@@ -626,13 +586,10 @@ public class MotorEditorActivity extends BaseActivity {
         .append(val(mountingHoleLengthInput)).append(" мм\n");
     sb.append("Центр: ").append(val(centerHeightInput)).append(" мм | Фланец Ø: ")
         .append(val(flangeDiameterInput)).append(" мм");
-
     copyToClipboard("Карточка двигателя", sb.toString());
   }
 
-  // ============================================================
-  // Сохранение / удаление
-  // ============================================================
+  // ==================== Сохранение / удаление ====================
 
   private void saveMotor() {
     String brand = getText(brandInput);
@@ -697,6 +654,7 @@ public class MotorEditorActivity extends BaseActivity {
 
     if (storageManager.saveMotor(motor)) {
       toast("✅ Сохранено");
+      isNewMotor = false;
       switchMode(MODE_VIEW);
       updateUI();
     } else
@@ -715,13 +673,11 @@ public class MotorEditorActivity extends BaseActivity {
         }).setNegativeButton("Отмена", null).show();
   }
 
-  // ============================================================
-  // ★ Фото — мультивыбор
-  // ============================================================
+  // ==================== Фото ====================
 
   private void updatePhotoUI() {
     if (photoAdapter != null)
-      photoAdapter.updatePhotos(photoPaths);
+      photoAdapter.notifyDataSetChanged();
     if (photosContainer != null)
       photosContainer.setVisibility(photoPaths.isEmpty() ? View.GONE : View.VISIBLE);
     if (addPhotosButton != null) {
@@ -755,9 +711,9 @@ public class MotorEditorActivity extends BaseActivity {
   }
 
   private void checkCameraAndOpen() {
-    if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+    if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
       requestPermissions(new String[] { Manifest.permission.CAMERA }, REQ_CAMERA);
-    } else
+    else
       openCamera();
   }
 
@@ -779,7 +735,6 @@ public class MotorEditorActivity extends BaseActivity {
     }
   }
 
-  /** ★ Галерея с EXTRA_ALLOW_MULTIPLE — выбор нескольких фото */
   private void openGalleryMulti() {
     Intent i = new Intent(Intent.ACTION_GET_CONTENT);
     i.setType("image/*");
@@ -787,7 +742,6 @@ public class MotorEditorActivity extends BaseActivity {
     startActivityForResult(Intent.createChooser(i, "Выберите фото"), REQ_GALLERY);
   }
 
-  /** ★ FileManagerActivity pick-mode — может вернуть несколько путей через EXTRA_PICKED_PATHS */
   private void openFileManagerForPhotos() {
     try {
       Intent i = new Intent(this, FileManagerActivity.class);
@@ -811,26 +765,24 @@ public class MotorEditorActivity extends BaseActivity {
         File f = new File(currentPhotoPath);
         if (f.exists())
           savePhotoFromFile(f);
+        currentPhotoPath = null;
       }
       return;
     }
 
     if (requestCode == REQ_GALLERY) {
       List<Uri> uris = new ArrayList<>();
-      if (data.getData() != null) {
+      if (data.getData() != null)
         uris.add(data.getData());
-      } else if (data.getClipData() != null) {
-        ClipData cd = data.getClipData();
-        for (int i = 0; i < cd.getItemCount(); i++)
-          uris.add(cd.getItemAt(i).getUri());
-      }
+      else if (data.getClipData() != null)
+        for (int i = 0; i < data.getClipData().getItemCount(); i++)
+          uris.add(data.getClipData().getItemAt(i).getUri());
       if (!uris.isEmpty())
         savePhotosFromUris(uris);
       return;
     }
 
     if (requestCode == REQ_FILE_PHOTO) {
-      // ★ Мультивыбор: сначала проверяем список путей, потом одиночный
       List<String> paths = data.getStringArrayListExtra(FileManagerActivity.EXTRA_PICKED_PATHS);
       if (paths != null && !paths.isEmpty()) {
         int saved = 0;
@@ -909,18 +861,17 @@ public class MotorEditorActivity extends BaseActivity {
   }
 
   private void onPhotoClick(int pos) {
-    if (pos < 0 || pos >= photoPaths.size())
-      return;
-    ImagePreviewActivity.start(this, new ArrayList<>(photoPaths), pos);
+    if (pos >= 0 && pos < photoPaths.size())
+      ImagePreviewActivity.start(this, new ArrayList<>(photoPaths), pos);
   }
 
   private void onPhotoDelete(int pos) {
-    if (pos < 0 || pos >= photoPaths.size())
-      return;
     if (currentMode != MODE_EDIT) {
-      toast("Для удаления перейдите в режим редактирования");
+      toast("Перейдите в режим редактирования");
       return;
     }
+    if (pos < 0 || pos >= photoPaths.size())
+      return;
     new AlertDialog.Builder(this).setTitle("Удалить фото?").setPositiveButton("Удалить", (d, w) -> {
       new File(photoPaths.get(pos)).delete();
       photoPaths.remove(pos);
@@ -945,9 +896,7 @@ public class MotorEditorActivity extends BaseActivity {
       openCamera();
   }
 
-  // ============================================================
-  // Хелперы
-  // ============================================================
+  // ==================== Хелперы ====================
 
   private String getText(EditText et) {
     return et != null ? et.getText().toString().trim() : "";
@@ -975,36 +924,34 @@ public class MotorEditorActivity extends BaseActivity {
     return o != null ? o.toString() : "";
   }
 
-  private void selectSpinnerStr(Spinner s, String[] items, String val) {
-    if (s == null || items == null || TextUtils.isEmpty(val))
+  private void selectSpinnerStr(Spinner s, String[] items, String v) {
+    if (s == null || items == null || TextUtils.isEmpty(v))
       return;
     for (int i = 0; i < items.length; i++)
-      if (items[i].equals(val)) {
+      if (items[i].equals(v)) {
         s.setSelection(i);
         return;
       }
   }
 
-  private void selectSpinner(Spinner s, int[] values, int val) {
+  private void selectSpinnerInt(Spinner s, int[] values, int v) {
     if (s == null || values == null)
       return;
     for (int i = 0; i < values.length; i++)
-      if (values[i] == val) {
+      if (values[i] == v) {
         s.setSelection(i);
         return;
       }
   }
 
-  private void toast(String msg) {
-    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+  private void toast(String m) {
+    Toast.makeText(this, m, Toast.LENGTH_SHORT).show();
   }
 
-  // ============================================================
-  // PhotoAdapter
-  // ============================================================
+  // ==================== PhotoAdapter ====================
 
   private static class PhotoAdapter extends RecyclerView.Adapter<PhotoAdapter.VH> {
-    private List<String> photos;
+    private final List<String> photos;
     private final OnClick click;
     private final OnDelete delete;
 
@@ -1031,28 +978,16 @@ public class MotorEditorActivity extends BaseActivity {
 
     @Override
     public void onBindViewHolder(@NonNull VH h, int pos) {
-      String path = photos.get(pos);
-      Bitmap bmp = BitmapFactory.decodeFile(path);
+      Bitmap bmp = BitmapFactory.decodeFile(photos.get(pos));
       if (bmp != null)
         h.iv.setImageBitmap(bmp);
-      h.iv.setOnClickListener(v -> {
-        if (click != null)
-          click.onClick(pos);
-      });
-      h.del.setOnClickListener(v -> {
-        if (delete != null)
-          delete.onDelete(pos);
-      });
+      h.iv.setOnClickListener(v -> click.onClick(pos));
+      h.del.setOnClickListener(v -> delete.onDelete(pos));
     }
 
     @Override
     public int getItemCount() {
-      return photos != null ? photos.size() : 0;
-    }
-
-    void updatePhotos(List<String> p) {
-      photos = p;
-      notifyDataSetChanged();
+      return photos.size();
     }
 
     static class VH extends RecyclerView.ViewHolder {

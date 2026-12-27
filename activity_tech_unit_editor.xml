@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/app_background">
+
+    <android.widget.Toolbar
+        android:id="@+id/tech_editor_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?android:attr/actionBarSize"
+        android:background="@color/surface"
+        android:titleTextColor="@color/text_primary" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- ===== Информация ===== -->
+            <androidx.cardview.widget.CardView style="@style/TechCard">
+                <LinearLayout style="@style/TechCardBody">
+                    <LinearLayout style="@style/TechCardHeader">
+                        <TextView style="@style/TechCardTitle" android:text="📋 Информация" />
+                        <ImageButton android:id="@+id/sectionCopyInfo" style="@style/TechCopyBtn" />
+                    </LinearLayout>
+                    <TextView style="@style/TechLabel" android:text="Название" />
+                    <EditText android:id="@+id/nameInput" style="@style/TechInput" android:hint="Название единицы" />
+                    <TextView style="@style/TechLabel" android:text="Расположение" />
+                    <EditText android:id="@+id/locationInput" style="@style/TechInput" android:hint="Место расположения" />
+                    <TextView style="@style/TechLabel" android:text="Характер работы" />
+                    <Spinner android:id="@+id/operationModeSpinner" style="@style/TechSpinner" />
+                    <TextView style="@style/TechLabel" android:text="Место подключения" />
+                    <EditText android:id="@+id/connectionPointInput" style="@style/TechInput" android:hint="Точка подключения" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- ===== Передача ===== -->
+            <androidx.cardview.widget.CardView style="@style/TechCard">
+                <LinearLayout style="@style/TechCardBody">
+                    <LinearLayout style="@style/TechCardHeader">
+                        <TextView style="@style/TechCardTitle" android:text="⚙️ Передача крутящего момента" />
+                        <ImageButton android:id="@+id/sectionCopyTransmission" style="@style/TechCopyBtn" />
+                    </LinearLayout>
+                    <TextView style="@style/TechLabel" android:text="Тип передачи" />
+                    <Spinner android:id="@+id/transmissionTypeSpinner" style="@style/TechSpinner" />
+                    <TextView style="@style/TechLabel" android:text="Внутренний диаметр, мм" />
+                    <EditText android:id="@+id/innerDiameterInput" style="@style/TechInput" android:inputType="numberDecimal" android:hint="0.0" />
+
+                    <!-- Полумуфта -->
+                    <LinearLayout android:id="@+id/couplingBlock" style="@style/TechSubBlock">
+                        <TextView style="@style/TechLabel" android:text="Тип полумуфты" />
+                        <Spinner android:id="@+id/couplingTypeSpinner" style="@style/TechSpinner" />
+                        <TextView style="@style/TechLabel" android:text="Наружный диаметр, мм" />
+                        <EditText android:id="@+id/couplingOuterDiameterInput" style="@style/TechInput" android:inputType="numberDecimal" android:hint="0.0" />
+                        <TextView style="@style/TechLabel" android:text="Длина, мм" />
+                        <EditText android:id="@+id/couplingLengthInput" style="@style/TechInput" android:inputType="numberDecimal" android:hint="0.0" />
+                        <TextView style="@style/TechLabel" android:text="Кол-во болтов" />
+                        <EditText android:id="@+id/couplingBoltCountInput" style="@style/TechInput" android:inputType="number" android:hint="0" />
+                        <TextView style="@style/TechLabel" android:text="Диаметр болтов, мм" />
+                        <EditText android:id="@+id/couplingBoltDiameterInput" style="@style/TechInput" android:inputType="numberDecimal" android:hint="0.0" />
+                    </LinearLayout>
+
+                    <!-- Шкив -->
+                    <LinearLayout android:id="@+id/pulleyBlock" style="@style/TechSubBlock" android:visibility="gone">
+                        <TextView style="@style/TechLabel" android:text="Тип шкива" />
+                        <Spinner android:id="@+id/pulleyTypeSpinner" style="@style/TechSpinner" />
+                        <TextView style="@style/TechLabel" android:text="Наружный диаметр, мм" />
+                        <EditText android:id="@+id/pulleyOuterDiameterInput" style="@style/TechInput" android:inputType="numberDecimal" android:hint="0.0" />
+                        <TextView style="@style/TechLabel" android:text="Ширина, мм" />
+                        <EditText android:id="@+id/pulleyWidthInput" style="@style/TechInput" android:inputType="numberDecimal" android:hint="0.0" />
+                        <TextView style="@style/TechLabel" android:text="Кол-во ручьёв" />
+                        <EditText android:id="@+id/pulleyGroovesInput" style="@style/TechInput" android:inputType="number" android:hint="0" />
+                        <TextView style="@style/TechLabel" android:text="Угол ручья, °" />
+                        <EditText android:id="@+id/pulleyGrooveAngleInput" style="@style/TechInput" android:inputType="numberDecimal" android:hint="0.0" />
+                    </LinearLayout>
+
+                    <!-- Моторедуктор -->
+                    <LinearLayout android:id="@+id/reducerBlock" style="@style/TechSubBlock" android:visibility="gone">
+                        <TextView style="@style/TechLabel" android:text="Тип соединения" />
+                        <Spinner android:id="@+id/reducerConnectionTypeSpinner" style="@style/TechSpinner" />
+                        <TextView style="@style/TechLabel" android:text="Диаметр выходного вала, мм" />
+                        <EditText android:id="@+id/reducerOutputShaftDiameterInput" style="@style/TechInput" android:inputType="numberDecimal" android:hint="0.0" />
+                        <TextView style="@style/TechLabel" android:text="Межосевое расстояние, мм" />
+                        <EditText android:id="@+id/reducerMountingDistanceInput" style="@style/TechInput" android:inputType="numberDecimal" android:hint="0.0" />
+                        <TextView style="@style/TechLabel" android:text="Тип монтажа" />
+                        <EditText android:id="@+id/reducerMountingTypeInput" style="@style/TechInput" android:hint="Тип монтажа" />
+                    </LinearLayout>
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- ===== Двигатели ===== -->
+            <androidx.cardview.widget.CardView style="@style/TechCard">
+                <LinearLayout style="@style/TechCardBody">
+                    <LinearLayout style="@style/TechCardHeader">
+                        <TextView style="@style/TechCardTitle" android:text="🔌 Применяемые двигатели" />
+                        <ImageButton android:id="@+id/sectionCopyMotors" style="@style/TechCopyBtn" />
+                    </LinearLayout>
+                    <Button android:id="@+id/addMotorButton" style="@style/TechAddBtn" android:text="➕ Добавить двигатель" />
+                    <LinearLayout android:id="@+id/motorsContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- ===== Ремонты ===== -->
+            <androidx.cardview.widget.CardView style="@style/TechCard">
+                <LinearLayout style="@style/TechCardBody">
+                    <LinearLayout style="@style/TechCardHeader">
+                        <TextView style="@style/TechCardTitle" android:text="📊 График ремонта" />
+                        <ImageButton android:id="@+id/sectionCopyRepairs" style="@style/TechCopyBtn" />
+                    </LinearLayout>
+                    <Button android:id="@+id/addRepairButton" style="@style/TechAddBtn" android:text="➕ Добавить запись" />
+                    <LinearLayout android:id="@+id/repairsContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- ===== Фото ===== -->
+            <androidx.cardview.widget.CardView style="@style/TechCard">
+                <LinearLayout style="@style/TechCardBody">
+                    <TextView style="@style/TechCardTitle" android:text="📸 Фотоматериалы" android:layout_marginBottom="12dp" />
+
+                    <TextView style="@style/TechLabel" android:text="Электрические схемы" />
+                    <Button android:id="@+id/addSchemeButton" style="@style/TechAddBtn" android:text="📸 Добавить схемы" />
+                    <androidx.recyclerview.widget.RecyclerView android:id="@+id/schemeRecyclerView"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:nestedScrollingEnabled="false" />
+
+                    <TextView style="@style/TechLabel" android:text="Пульты управления" android:layout_marginTop="8dp" />
+                    <Button android:id="@+id/addControlPanelButton" style="@style/TechAddBtn" android:text="📸 Добавить пульты" />
+                    <androidx.recyclerview.widget.RecyclerView android:id="@+id/controlPanelRecyclerView"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:nestedScrollingEnabled="false" />
+
+                    <TextView style="@style/TechLabel" android:text="Общие фото" android:layout_marginTop="8dp" />
+                    <Button android:id="@+id/addPhotoButton" style="@style/TechAddBtn" android:text="📸 Добавить фото" />
+                    <androidx.recyclerview.widget.RecyclerView android:id="@+id/photoRecyclerView"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:nestedScrollingEnabled="false" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- ===== Заметки ===== -->
+            <androidx.cardview.widget.CardView style="@style/TechCard">
+                <LinearLayout style="@style/TechCardBody">
+                    <LinearLayout style="@style/TechCardHeader">
+                        <TextView style="@style/TechCardTitle" android:text="📝 Заметки" />
+                        <ImageButton android:id="@+id/sectionCopyNotes" style="@style/TechCopyBtn" />
+                    </LinearLayout>
+                    <EditText android:id="@+id/notesInput" style="@style/TechInput"
+                        android:hint="Заметки" android:minLines="3" android:gravity="top" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Нижняя панель -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:padding="12dp"
+        android:background="@color/surface"
+        android:elevation="4dp">
+
+        <Button android:id="@+id/btnEdit" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="✏️ Редактировать"
+            android:backgroundTint="@color/accent" android:textColor="@color/on_accent"
+            android:padding="14dp" android:layout_marginEnd="4dp" />
+        <Button android:id="@+id/btnCopyAll" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="📋 Копировать всё"
+            android:backgroundTint="@color/surface_alt" android:textColor="@color/text_primary"
+            android:padding="14dp" android:layout_marginStart="4dp" />
+        <Button android:id="@+id/editorSaveButton" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="💾 Сохранить"
+            android:backgroundTint="@color/accent" android:textColor="@color/on_accent"
+            android:padding="14dp" android:layout_marginEnd="4dp" android:visibility="gone" />
+        <Button android:id="@+id/editorDeleteButton" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="🗑️ Удалить"
+            android:backgroundTint="#EA4335" android:textColor="#FFFFFF"
+            android:padding="14dp" android:layout_marginStart="4dp" android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

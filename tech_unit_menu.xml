@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/menu_add_tech_unit" android:title="➕ Добавить" android:showAsAction="ifRoom" />
+    <item android:id="@+id/menu_refresh" android:title="🔄 Обновить" android:showAsAction="never" />
+    <item android:id="@+id/menu_export_json" android:title="📤 Экспорт JSON" android:showAsAction="never" />
+    <item android:id="@+id/menu_import_json" android:title="📥 Импорт JSON" android:showAsAction="never" />
+    <item android:id="@+id/menu_backup_tech_units" android:title="💾 Создать бекап" android:showAsAction="never" />
+    <item android:id="@+id/menu_restore_tech_units" android:title="📂 Восстановить из бекапа" android:showAsAction="never" />
+</menu>

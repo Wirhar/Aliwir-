@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:authorities="${applicationId}.fileprovider">
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Хранилище (как было) -->
+    <!-- Хранилище -->
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
@@ -15,13 +14,12 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Камера / микрофон (звонки + фото двигателей) -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
-    <!-- ★ Сеть / Wi-Fi Direct -->
+    <!-- Сеть / Wi-Fi Direct -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -31,26 +29,24 @@
         android:name="android.permission.NEARBY_WIFI_DEVICES"
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="33" />
+
+    <!-- Foreground-сервисы -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
-    <!-- Разрешения (вне <application>) -->
+    <!-- Уведомления / напоминания -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-
-    <!-- ★ Звонки: камера/микрофон -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- ★ Перепланирование напоминаний после перезагрузки -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature
         android:name="android.hardware.wifi.direct"
@@ -99,14 +95,12 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.FileManager" />
 
-        <!-- ★ Экран сопряжения Wi-Fi Direct -->
         <activity
             android:name=".WifiDirectActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.NoActionBar" />
 
-        <!-- ★ Чат (передача файлов) -->
         <activity
             android:name=".ChatActivity"
             android:exported="false"
@@ -114,45 +108,38 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Mealse.NoActionBar" />
 
-        <!-- ★ Внутренние просмотрщики -->
+        <!-- Просмотрщики -->
         <activity
             android:name=".ImagePreviewActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.Fullscreen" />
-
         <activity
             android:name=".ImageDocsListActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.NoActionBar" />
-
         <activity
             android:name=".MAS_VideoPlayerActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="sensor"
             android:theme="@style/Theme.Mealse.Fullscreen" />
-
         <activity
             android:name=".VideoDocsListActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.NoActionBar" />
-
-        <!-- ★ Аудио: плеер + список аудио -->
         <activity
             android:name=".MAS_AudioPlayerActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.NoActionBar" />
-
         <activity
             android:name=".AudioDocsListActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.NoActionBar" />
-
         <activity
             android:name=".MAS_TextEditor"
             android:exported="false"
@@ -160,13 +147,13 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/TextEditorTheme" />
-
         <activity
             android:name=".TextDocsListActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.NoActionBar" />
 
+        <!-- Календарь / ежедневник -->
         <activity
             android:name=".CalendarActivity"
             android:exported="false"
@@ -179,28 +166,18 @@
             android:name=".DiaryAddEventActivity"
             android:exported="false"
             android:theme="@style/Theme.Aliwir.DayNight" />
-
         <activity
             android:name=".DiaryWidgetSettingsActivity"
             android:exported="false"
             android:theme="@style/Theme.Aliwir.DayNight" />
 
-        <activity
-            android:name=".CallActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity
-            android:name=".IncomingCallActivity"
-            android:exported="false" />
-
-        <!-- ★ Звонки (перенос из Mealse) -->
+        <!-- Звонки (единственные объявления, без дублей) -->
         <activity
             android:name=".CallActivity"
             android:exported="false"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Mealse.Fullscreen"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode|density" />
-
         <activity
             android:name=".IncomingCallActivity"
             android:exported="false"
@@ -210,13 +187,12 @@
             android:taskAffinity=""
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode|density" />
 
-        <!-- ★ Электродвигатели (перенос из Barsic) -->
+        <!-- Электродвигатели -->
         <activity
             android:name=".MotorListActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Mealse.NoActionBar" />
-
         <activity
             android:name=".MotorEditorActivity"
             android:exported="false"
@@ -224,28 +200,49 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Mealse.NoActionBar" />
 
+        <!-- Сервисы -->
         <service
             android:name=".CallService"
             android:exported="false"
             android:foregroundServiceType="camera|microphone" />
-
         <service
             android:name=".ConnectionManager"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-
-        <!-- Прокручиваемый список задач виджета -->
         <service
             android:name=".DiaryWidgetViewsService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
-        <!-- ★ Фоновое воспроизведение медиа (аудио/видео) -->
         <service
             android:name=".MediaPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- ★ ServerService — ОДИН, specialUse (дубль dataSync удалён) -->
+        <service
+            android:name=".ServerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local P2P messenger: listening for messages/files over Wi-Fi Direct / LAN without push services" />
+        </service>
 
-        <!-- Виджет ежедневника на главном экране -->
+        <!-- ★★★ ПРИЁМНИК НАПОМИНАНИЙ — без него будильники не доставляются ★★★ -->
+        <receiver
+            android:name=".CalendarReminderReceiver"
+            android:exported="false" />
+
+        <!-- ★ Перепланирование напоминаний после перезагрузки / обновления приложения -->
+        <receiver
+            android:name=".ReminderBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Виджет ежедневника -->
         <receiver
             android:name=".DiaryWidget"
             android:exported="true">
@@ -258,24 +255,9 @@
                 android:resource="@xml/diary_widget_info" />
         </receiver>
 
-        <service
-            android:name=".ServerService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Local P2P messenger: listening for messages/files over Wi-Fi Direct / LAN without push services" />
-        </service>
-
-        <!-- HTTP-сигналы/доставка (константы ACTION_SIGNAL использует MealseApp) -->
-        <service
-            android:name=".ServerService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="com.example.aliwir.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

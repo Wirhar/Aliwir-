@@ -213,6 +213,18 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Mealse.NoActionBar" />
 
+        <!-- ★ Медиа-папки: карточки подпапок + плитки файлов -->
+        <activity
+            android:name=".FolderCardsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Mealse.NoActionBar" />
+        <activity
+            android:name=".FolderTilesActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Mealse.NoActionBar" />
+
         <!-- Сервисы -->
         <service
             android:name=".CallService"

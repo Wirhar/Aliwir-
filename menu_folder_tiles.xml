@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/ft_action_new_doc"
+        android:title="📄 Новый документ"
+        android:showAsAction="never" />
+    <item
+        android:id="@+id/ft_action_add_images"
+        android:title="🖼 Добавить изображения"
+        android:showAsAction="never" />
+    <item
+        android:id="@+id/ft_action_add_video"
+        android:title="🎬 Добавить видео"
+        android:showAsAction="never" />
+    <item
+        android:id="@+id/ft_action_refresh"
+        android:title="🔄 Обновить"
+        android:showAsAction="never" />
+</menu>

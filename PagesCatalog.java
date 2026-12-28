@@ -76,6 +76,9 @@ public final class PagesCatalog {
         FileManagerActivity.class);
     pages.get(2).cards[1] = new Card("Wi-Fi Direct", "Сопряжение и передача файлов", "📡",
         WifiDirectActivity.class);
+    // ★ Медиа-папки — под Wi-Fi Direct на стартовой странице
+    pages.get(2).cards[2] = new Card("Медиа-папки", "Папки → плитки медиа", "🗂",
+        FolderCardsActivity.class);
 
     // Страница 4 — текстовый редактор
     pages.get(3).cards[0] = new Card("Текстовый редактор", "Новый документ", "📝",

@@ -10,7 +10,10 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -72,6 +75,9 @@ public class ImageEditorActivity extends BaseActivity {
   private View colorChip;
   private SeekBar colorSeek;
   private android.widget.ImageButton btnRotate;
+
+  private BitmapDrawable colorScale;
+  private GradientDrawable colorThumb;
 
   private int textColor = 0xFFFFFFFF;
   private float textDeg = 0;
@@ -193,7 +199,7 @@ public class ImageEditorActivity extends BaseActivity {
       @Override
       public void onProgressChanged(SeekBar s, int p, boolean u) {
         textColor = colorForProgress(p);
-        updateColorChip();
+        syncColorControls();
         pushTextParams();
       }
 
@@ -212,7 +218,7 @@ public class ImageEditorActivity extends BaseActivity {
       toast("Поворот текста: " + (int) textDeg + "°");
     });
 
-    updateColorChip();
+    syncColorControls();
     setupToolRows();
     buildPanel();
     setPanelMode(MODE_HIDDEN);
@@ -665,7 +671,7 @@ public class ImageEditorActivity extends BaseActivity {
     textInput.setSelection(0, textInput.getText().length());
     suppressTextWatcher = false;
     colorSeek.setProgress(progressForColor(textColor));
-    updateColorChip();
+    syncColorControls();
     pushTextParams();
     textInput.requestFocus();
     textInput.post(() -> {
@@ -897,6 +903,8 @@ public class ImageEditorActivity extends BaseActivity {
       return 361;
     float[] hsv = new float[3];
     android.graphics.Color.colorToHSV(c, hsv);
+    if (hsv[1] < 0.02f)
+      return 361; // чёрный/серый цвет — к чёрному краю, а не к красному
     return (int) hsv[0] + 1;
   }
 
@@ -928,19 +936,63 @@ public class ImageEditorActivity extends BaseActivity {
     toolRow2.addView(textInput, lpText);
   }
 
-  /** Индикатор цвета с контрастной рамкой — виден и белый, и чёрный на любой теме. */
-  private void updateColorChip() {
-    GradientDrawable g = new GradientDrawable();
-    g.setShape(GradientDrawable.RECTANGLE);
-    g.setCornerRadius(dp(4));
-    g.setColor(textColor);
-    g.setStroke(dp(2), getColor(R.color.text_secondary));
-    colorChip.setBackground(g);
-    // ★ сам ползунок и шкала тоже показывают цвет: слева белый, справа чёрный
-    if (colorSeek.getThumb() != null)
-      colorSeek.getThumb().setTint(textColor);
-    if (colorSeek.getProgressDrawable() != null)
-      colorSeek.getProgressDrawable().setTint(textColor);
+  /** Синхронизация цвета: индикатор, бегунок, шкала и поле ввода показывают один и тот же цвет. */
+  private void syncColorControls() {
+    // индикатор с контрастной рамкой — виден и белый, и чёрный на любой теме
+    GradientDrawable chip = new GradientDrawable();
+    chip.setShape(GradientDrawable.RECTANGLE);
+    chip.setCornerRadius(dp(4));
+    chip.setColor(textColor);
+    chip.setStroke(dp(2), getColor(R.color.text_secondary));
+    colorChip.setBackground(chip);
+
+    // бегунок рисуем сами (GradientDrawable-овал): он не зависит от темы, стиля и OEM,
+    // поэтому цвет всегда совпадает с выбором
+    if (colorThumb == null) {
+      colorThumb = new GradientDrawable();
+      colorThumb.setShape(GradientDrawable.OVAL);
+      colorThumb.setSize(dp(18), dp(18));
+      colorThumb.setStroke(dp(2), getColor(R.color.text_secondary));
+      colorSeek.setThumb(colorThumb);
+    }
+    colorThumb.setColor(textColor);
+
+    // шкала — своя полоса «белый → цвета → чёрный» по той же формуле, что и выбор цвета
+    if (colorScale == null)
+      colorScale = buildColorScale();
+    colorSeek.setProgressDrawable(colorScale);
+    colorSeek.invalidate();
+
+    syncTextInputColor();
+  }
+
+  /** Полоса шкалы: слева белый, в середине цвета, справа чёрный — строится из colorForProgress. */
+  private BitmapDrawable buildColorScale() {
+    int w = 256, h = 8;
+    Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+    Canvas cv = new Canvas(bm);
+    Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+    Path path = new Path();
+    path.addRoundRect(new RectF(0, 0, w, h), h / 2f, h / 2f, Path.Direction.CW);
+    cv.clipPath(path);
+    for (int x = 0; x < w; x++) {
+      pt.setColor(colorForProgress(Math.round(361f * x / (w - 1))));
+      cv.drawLine(x, 0, x, h, pt);
+    }
+    return new BitmapDrawable(getResources(), bm);
+  }
+
+  /** Поле ввода: цвет строки — выбранный цвет; фон поля — контрастный ему, чтобы текст читался. */
+  private void syncTextInputColor() {
+    if (textInput == null)
+      return;
+    float lum = (android.graphics.Color.red(textColor) * 0.299f
+        + android.graphics.Color.green(textColor) * 0.587f
+        + android.graphics.Color.blue(textColor) * 0.114f) / 255f;
+    boolean light = lum > 0.5f;
+    textInput.setTextColor(textColor);
+    textInput.setHintTextColor(0x80808080);
+    textInput.setBackgroundColor(light ? 0xFF20242E : 0xFFF2F5F9);
   }
 
   private void showFaces() {
@@ -998,6 +1050,7 @@ public class ImageEditorActivity extends BaseActivity {
     int dot = src.lastIndexOf('.');
     String base = dot > 0 ? src.substring(0, dot) : src;
     String ext = dot > 0 ? src.substring(dot) : ".png";
+
     base = base.replaceAll("\\(\\d+\\)$", "");
     for (int n = 1; n < 1000; n++) {
       String candidate = base + "(" + n + ")" + ext;

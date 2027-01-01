@@ -21,6 +21,15 @@
         <item name="android:windowBackground">#101014</item>
     </style>
 
+    <!-- ★ Theme.App: DayNight-версия для светлой темы.
+         Раньше Theme.App существовал только в values-night (всегда тёмный Material),
+         поэтому системные виджеты (бегунки, диалоги, поля) не переключались на светлую тему. -->
+    <style name="Theme.App" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:colorPrimary">@color/primary</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/app_background</item>
+    </style>
+
     <!-- ★ Файловый менеджер / корзина: DayNight + NoActionBar (для setActionBar) -->
     <style name="Theme.Mealse.FileManager" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>

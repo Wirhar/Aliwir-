@@ -199,6 +199,8 @@ public class ImageEditorActivity extends BaseActivity {
       @Override
       public void onProgressChanged(SeekBar s, int p, boolean u) {
         textColor = colorForProgress(p);
+        log.log("цвет: p=" + p + " -> 0x" + Integer.toHexString(textColor)
+            + (isNightMode() ? " [тёмная]" : " [светлая]"));
         syncColorControls();
         pushTextParams();
       }
@@ -663,7 +665,7 @@ public class ImageEditorActivity extends BaseActivity {
       return;
     if (textValue == null || textValue.isEmpty())
       textValue = "Текст";
-    enterTool(TOOL_TEXT, "Текст: правьте строку и разместите поле · ✓ применить · ✕ отмена · v2");
+    enterTool(TOOL_TEXT, "Текст: правьте строку и разместите поле · ✓ применить · ✕ отмена · v3");
     float def = engine.get().getWidth() / 12f;
     textSizeLabel.setText((int) def + "px");
     suppressTextWatcher = true;
@@ -967,6 +969,12 @@ public class ImageEditorActivity extends BaseActivity {
     colorSeek.setProgressDrawable(colorScale);
 
     syncTextInputColor();
+  }
+
+  private boolean isNightMode() {
+    return (getResources().getConfiguration().uiMode
+        & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
   }
 
   private boolean isLightColor(int c) {

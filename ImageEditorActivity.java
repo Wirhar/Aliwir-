@@ -663,7 +663,7 @@ public class ImageEditorActivity extends BaseActivity {
       return;
     if (textValue == null || textValue.isEmpty())
       textValue = "Текст";
-    enterTool(TOOL_TEXT, "Текст: правьте строку и разместите поле · ✓ применить · ✕ отмена");
+    enterTool(TOOL_TEXT, "Текст: правьте строку и разместите поле · ✓ применить · ✕ отмена · v2");
     float def = engine.get().getWidth() / 12f;
     textSizeLabel.setText((int) def + "px");
     suppressTextWatcher = true;
@@ -938,12 +938,15 @@ public class ImageEditorActivity extends BaseActivity {
 
   /** Синхронизация цвета: индикатор, бегунок, шкала и поле ввода показывают один и тот же цвет. */
   private void syncColorControls() {
-    // индикатор с контрастной рамкой — виден и белый, и чёрный на любой теме
+    // Рамка контрастна ЗАЛИВКЕ (не фону): на белом квадрате — тёмная, на чёрном — светлая.
+    // Так белый и чёрный читаются на любой теме: и на тёмной, и на светлой панели.
+    int stroke = isLightColor(textColor) ? 0xFF4A5568 : 0xFFCBD5E0;
+
     GradientDrawable chip = new GradientDrawable();
     chip.setShape(GradientDrawable.RECTANGLE);
     chip.setCornerRadius(dp(4));
     chip.setColor(textColor);
-    chip.setStroke(dp(2), getColor(R.color.text_secondary));
+    chip.setStroke(dp(2), stroke);
     colorChip.setBackground(chip);
 
     // бегунок рисуем сами (GradientDrawable-овал): он не зависит от темы, стиля и OEM,
@@ -952,21 +955,29 @@ public class ImageEditorActivity extends BaseActivity {
       colorThumb = new GradientDrawable();
       colorThumb.setShape(GradientDrawable.OVAL);
       colorThumb.setSize(dp(18), dp(18));
-      colorThumb.setStroke(dp(2), getColor(R.color.text_secondary));
       colorSeek.setThumb(colorThumb);
     }
     colorThumb.setColor(textColor);
+    colorThumb.setStroke(dp(2), stroke);
+    colorSeek.invalidate();
 
     // шкала — своя полоса «белый → цвета → чёрный» по той же формуле, что и выбор цвета
     if (colorScale == null)
       colorScale = buildColorScale();
     colorSeek.setProgressDrawable(colorScale);
-    colorSeek.invalidate();
 
     syncTextInputColor();
   }
 
-  /** Полоса шкалы: слева белый, в середине цвета, справа чёрный — строится из colorForProgress. */
+  private boolean isLightColor(int c) {
+    float lum = (android.graphics.Color.red(c) * 0.299f
+        + android.graphics.Color.green(c) * 0.587f
+        + android.graphics.Color.blue(c) * 0.114f) / 255f;
+    return lum > 0.5f;
+  }
+
+  /** Полоса шкалы: слева белый, в середине цвета, справа чёрный; вокруг — нейтральная кайма,
+   *  чтобы белое и чёрное крыло шкалы было видно и на светлой, и на тёмной панели. */
   private BitmapDrawable buildColorScale() {
     int w = 256, h = 8;
     Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
@@ -979,6 +990,12 @@ public class ImageEditorActivity extends BaseActivity {
       pt.setColor(colorForProgress(Math.round(361f * x / (w - 1))));
       cv.drawLine(x, 0, x, h, pt);
     }
+    // кайма: 1px по контуру
+    pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+    pt.setStyle(Paint.Style.STROKE);
+    pt.setStrokeWidth(1);
+    pt.setColor(0xFF6B7280);
+    cv.drawPath(path, pt);
     return new BitmapDrawable(getResources(), bm);
   }
 

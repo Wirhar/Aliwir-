@@ -220,6 +220,7 @@ public class ImageEditorActivity extends BaseActivity {
       toast("Поворот текста: " + (int) textDeg + "°");
     });
 
+    disableForceDark();
     syncColorControls();
     setupToolRows();
     buildPanel();
@@ -913,7 +914,6 @@ public class ImageEditorActivity extends BaseActivity {
   private void setupToolRows() {
     android.widget.Toolbar toolbar = findViewById(R.id.ie_toolbar);
 
-    // ★ Поворот — на первую строку (после размера шрифта)
     toolRow2.removeView(btnRotate);
     android.widget.Toolbar.LayoutParams lpRot = new android.widget.Toolbar.LayoutParams(dp(40),
         dp(40), Gravity.START);
@@ -921,7 +921,6 @@ public class ImageEditorActivity extends BaseActivity {
     toolbar.addView(btnRotate, lpRot);
     btnRotate.setVisibility(View.GONE);
 
-    // ★ Вторая строка: бегунок + индикатор слева, ввод текста справа
     toolRow2.removeAllViews();
     LinearLayout.LayoutParams lpSeek = new LinearLayout.LayoutParams(dp(110),
         LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -936,6 +935,81 @@ public class ImageEditorActivity extends BaseActivity {
         LinearLayout.LayoutParams.WRAP_CONTENT, 1);
     lpText.leftMargin = dp(8);
     toolRow2.addView(textInput, lpText);
+
+    // ★ снимаем ВСЕ тема-tint'ы: иначе тёмная тема перекрашивает наши drawable
+    colorChip.setBackgroundTintList(null);
+    colorSeek.setThumbTintList(null);
+    colorSeek.setProgressTintList(null);
+    colorSeek.setProgressBackgroundTintList(null);
+    colorSeek.setSplitTrack(false); // thumb рисуется сплошным, без «прорези» шкалой
+  }
+
+  private void applyTextColor(int color) {
+    textColor = color;
+    int border = contrastBorder(color);
+
+    // 1) контрольный квадрат — BitmapDrawable: force dark не трогает битмапы
+    int s = dp(22);
+    Bitmap chipBmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+    Canvas cc = new Canvas(chipBmp);
+    Paint cp = new Paint(Paint.ANTI_ALIAS_FLAG);
+    cp.setColor(color);
+    cc.drawRoundRect(0, 0, s, s, dp(4), dp(4), cp);
+    cp.setStyle(Paint.Style.STROKE);
+    cp.setStrokeWidth(dp(2));
+    cp.setColor(border);
+    cc.drawRoundRect(dp(1), dp(1), s - dp(1), s - dp(1), dp(4), dp(4), cp);
+    colorChip.setBackgroundTintList(null);
+    colorChip.setBackground(new android.graphics.drawable.BitmapDrawable(getResources(), chipBmp));
+
+    // 2) «капля» бегунка — тоже растровая
+    int t = dp(20);
+    Bitmap thumbBmp = Bitmap.createBitmap(t, t, Bitmap.Config.ARGB_8888);
+    Canvas tc = new Canvas(thumbBmp);
+    Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+    tp.setColor(color);
+    tc.drawCircle(t / 2f, t / 2f, t / 2f - dp(2), tp);
+    tp.setStyle(Paint.Style.STROKE);
+    tp.setStrokeWidth(dp(2));
+    tp.setColor(border);
+    tc.drawCircle(t / 2f, t / 2f, t / 2f - dp(2), tp);
+    colorSeek.setThumbTintList(null);
+    colorSeek.setThumb(new android.graphics.drawable.BitmapDrawable(getResources(), thumbBmp));
+
+    // 3) шкала — явный LayerDrawable, tint'ы сняты, force dark запрещён на view
+    GradientDrawable trackBg = new GradientDrawable();
+    trackBg.setShape(GradientDrawable.RECTANGLE);
+    trackBg.setCornerRadius(dp(3));
+    trackBg.setColor(0xFF808080);
+    trackBg.setSize(1, dp(6));
+    GradientDrawable trackFg = new GradientDrawable();
+    trackFg.setShape(GradientDrawable.RECTANGLE);
+    trackFg.setCornerRadius(dp(3));
+    trackFg.setColor(color);
+    trackFg.setSize(1, dp(6));
+    android.graphics.drawable.ClipDrawable clip = new android.graphics.drawable.ClipDrawable(
+        trackFg, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL);
+    android.graphics.drawable.LayerDrawable track = new android.graphics.drawable.LayerDrawable(
+        new android.graphics.drawable.Drawable[] { trackBg, clip });
+    track.setId(0, android.R.id.background);
+    track.setId(1, android.R.id.progress);
+    colorSeek.setProgressTintList(null);
+    colorSeek.setProgressBackgroundTintList(null);
+    colorSeek.setProgressDrawable(track);
+
+    // 4) предпросмотр текста — тот же цвет
+    overlay.setTextParams(textValue, parseSizeLabel(), color, textDeg);
+  }
+
+  /** Контрастная рамка: тёмная для светлого цвета, светлая для тёмного. */
+  private int contrastBorder(int c) {
+    double lum = 0.299 * android.graphics.Color.red(c) + 0.587 * android.graphics.Color.green(c)
+        + 0.114 * android.graphics.Color.blue(c);
+    return lum > 128 ? 0xFF000000 : 0xFFFFFFFF;
+  }
+
+  private void updateColorChip() {
+    applyTextColor(textColor);
   }
 
   /** Синхронизация цвета: индикатор, бегунок, шкала и поле ввода показывают один и тот же цвет. */
@@ -971,21 +1045,32 @@ public class ImageEditorActivity extends BaseActivity {
     syncTextInputColor();
   }
 
+  /** ★ Запрет принудительного затемнения (Android forceDark / MIUI dark mode для приложений). */
+  private void disableForceDark() {
+    if (android.os.Build.VERSION.SDK_INT < 29)
+      return;
+    getWindow().getDecorView().setForceDarkAllowed(false);
+    View[] views = { image, overlay, colorChip, colorSeek, toolRow2, findViewById(R.id.ie_toolbar),
+        panel, panelScroll };
+    for (View v : views)
+      if (v != null)
+        v.setForceDarkAllowed(false);
+  }
+
   private boolean isNightMode() {
     return (getResources().getConfiguration().uiMode
-        & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
   }
 
   private boolean isLightColor(int c) {
-    float lum = (android.graphics.Color.red(c) * 0.299f
-        + android.graphics.Color.green(c) * 0.587f
+    float lum = (android.graphics.Color.red(c) * 0.299f + android.graphics.Color.green(c) * 0.587f
         + android.graphics.Color.blue(c) * 0.114f) / 255f;
     return lum > 0.5f;
   }
 
-  /** Полоса шкалы: слева белый, в середине цвета, справа чёрный; вокруг — нейтральная кайма,
-   *  чтобы белое и чёрное крыло шкалы было видно и на светлой, и на тёмной панели. */
+  /**
+   * Полоса шкалы: слева белый, в середине цвета, справа чёрный; вокруг — нейтральная кайма, чтобы белое и чёрное крыло шкалы было видно и на светлой, и на тёмной панели.
+   */
   private BitmapDrawable buildColorScale() {
     int w = 256, h = 8;
     Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);

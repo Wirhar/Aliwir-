@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ie_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#101014">
+
+    <!-- Строка 1: заголовок / ✕ ✓ / размер -->
+    <android.widget.Toolbar
+        android:id="@+id/ie_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?android:attr/actionBarSize"
+        android:background="@color/surface"
+        android:titleTextColor="@color/text_primary" />
+
+    <!-- Строка 2: ввод текста + цвет + поворот (только для инструмента «Текст») -->
+    <LinearLayout
+        android:id="@+id/ie_tool_row2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@color/surface"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="8dp"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/ie_text_input"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:hint="Текст"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_hint"
+            android:background="@color/surface_alt"
+            android:padding="10dp"
+            android:textSize="14sp"
+            android:singleLine="true"
+            android:imeOptions="actionDone" />
+
+        <View
+            android:id="@+id/ie_color_chip"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="8dp" />
+
+        <SeekBar
+            android:id="@+id/ie_color_seek"
+            android:layout_width="96dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:max="361" />
+
+        <ImageButton
+            android:id="@+id/ie_btn_rotate"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="6dp"
+            android:src="@drawable/ic_redo"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Повернуть текст на 90°" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <com.example.aliwir.ZoomableImageView
+            android:id="@+id/ie_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <com.example.aliwir.EditorOverlayView
+            android:id="@+id/ie_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <ScrollView
+            android:id="@+id/ie_panel_scroll"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:background="#CC1C1C24"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/ie_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+
+        <LinearLayout
+            android:id="@+id/ie_chooser"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="#101014"
+            android:padding="32dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🎨 Фоторедактор"
+                android:textColor="@color/text_primary"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="24dp" />
+
+            <Button
+                android:id="@+id/ie_btn_open"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="📂 Открыть из файлового менеджера"
+                android:backgroundTint="@color/accent"
+                android:textColor="@color/on_accent"
+                android:padding="16dp"
+                android:layout_marginBottom="12dp" />
+
+            <Button
+                android:id="@+id/ie_btn_camera"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="📸 Сделать фото"
+                android:backgroundTint="@color/surface_alt"
+                android:textColor="@color/text_primary"
+                android:padding="16dp" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

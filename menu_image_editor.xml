@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/ie_action_undo"
+        android:title="↺ Отменить"
+        android:icon="@drawable/ic_undo"
+        android:showAsAction="always" />
+    <item
+        android:id="@+id/ie_action_redo"
+        android:title="↻ Вернуть"
+        android:icon="@drawable/ic_redo"
+        android:showAsAction="always" />
+    <item
+        android:id="@+id/ie_action_save"
+        android:title="💾 Сохранить"
+        android:icon="@drawable/ic_save"
+        android:showAsAction="always" />
+</menu>

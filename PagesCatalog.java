@@ -88,6 +88,10 @@ public final class PagesCatalog {
     pages.get(4).cards[0] = new Card("Просмотр фото", "Пустой экран · меню «Открыть»", "🖼",
         ImagePreviewActivity.class);
 
+    // ★ Фоторедактор — под «Просмотр фото»
+    pages.get(4).cards[1] = new Card("Фоторедактор", "Редактирование изображений", "🎨",
+        ImageEditorActivity.class);
+
     // Страница 6 — видео
     pages.get(5).cards[0] = new Card("Видеоплеер", "Пустой экран · «Открыть» / «Все видео»", "🎬",
         MAS_VideoPlayerActivity.class);

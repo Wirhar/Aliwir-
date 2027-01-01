@@ -222,7 +222,7 @@ public class FileManagerActivity extends BaseActivity {
 
     checkStoragePermission(false);
     // ★ Открытие конкретной папки извне (пункт «Папка» в списках документов)
-    if (!pickMode && savedInstanceState == null) {
+    if (savedInstanceState == null) {
       String startDir = getIntent().getStringExtra(EXTRA_START_DIR);
       if (startDir != null && !startDir.isEmpty())
         applyStartDir(startDir);

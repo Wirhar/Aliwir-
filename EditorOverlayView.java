@@ -1,4 +1,3 @@
-// ==================== EditorOverlayView.java ====================
 package com.example.aliwir;
 
 import android.content.Context;
@@ -12,10 +11,14 @@ import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Оверлей редактора: CROP / DRAW / MEASURE / PERSPECTIVE / TEXT. Координаты инструментов — в пикселях Bitmap.
  *
- * CROP: выделенный участок корректируется (углы, середины сторон, капли на верхней/левой линейках, перетаскивание изнутри); тап вне участка — новое выделение. TEXT: поле вставки позиционируется/масштабируется теми же захватами (без линеек), внутри — живой предпросмотр текста с текущим цветом/размером/поворотом.
+ * DRAW: список штрихов (цвет + ширина у каждого), собственные undo/redo внутри сессии.
  */
 public class EditorOverlayView extends View {
 
@@ -51,10 +54,34 @@ public class EditorOverlayView extends View {
   private final Paint drop = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint dropDot = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-  // ================= Draw / Measure / Perspective =================
+  // ================= Draw (штрихи) =================
 
-  private final Path path = new Path();
-  private final Paint drawPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  public static class Stroke {
+    public final Path path = new Path();
+    public final int color;
+    public final float widthPx;
+
+    Stroke(int color, float widthPx) {
+      this.color = color;
+      this.widthPx = widthPx;
+    }
+  }
+
+  public interface OnDrawChangedListener {
+    void onDrawChanged(boolean canUndo, boolean canRedo);
+  }
+
+  private OnDrawChangedListener drawListener;
+
+  private final List<Stroke> strokes = new ArrayList<>();
+  private final ArrayDeque<Stroke> drawRedoStack = new ArrayDeque<>();
+  private Stroke currentStroke;
+  private int drawColor = Color.RED;
+  private float drawWidthPx = 8;
+  private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+  // ================= Measure / Perspective =================
+
   private float mx1, my1, mx2, my2;
   private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private String measureText = "";
@@ -102,9 +129,10 @@ public class EditorOverlayView extends View {
     drop.setColor(0xFF4FC3F7);
     dropDot.setColor(Color.WHITE);
 
-    drawPaint.setStyle(Paint.Style.STROKE);
-    drawPaint.setStrokeWidth(6);
-    drawPaint.setColor(Color.RED);
+    strokePaint.setStyle(Paint.Style.STROKE);
+    strokePaint.setStrokeCap(Paint.Cap.ROUND);
+    strokePaint.setStrokeJoin(Paint.Join.ROUND);
+
     linePaint.setColor(Color.YELLOW);
     linePaint.setStrokeWidth(3);
     linePaint.setTextSize(36);
@@ -125,6 +153,11 @@ public class EditorOverlayView extends View {
   public void setOnCropChangedListener(OnCropChangedListener l) {
     cropListener = l;
     notifyCrop();
+  }
+
+  public void setOnDrawChangedListener(OnDrawChangedListener l) {
+    drawListener = l;
+    notifyDraw();
   }
 
   public void setMapping(int bw, int bh, float sx, float sy, float ox, float oy) {
@@ -158,27 +191,21 @@ public class EditorOverlayView extends View {
 
   public void setMode(int m) {
     mode = m;
-    path.reset();
     dragCorner = -1;
     cropDrag = D_NONE;
     textDrag = D_NONE;
+    currentStroke = null;
     if (m == PERSPECTIVE)
       quad[2] = 0;
     if (m == CROP)
       notifyCrop();
+    if (m == DRAW)
+      notifyDraw();
     invalidate();
-  }
-
-  public void setDrawColor(int c) {
-    drawPaint.setColor(c);
   }
 
   public Rect getCrop() {
     return new Rect(crop);
-  }
-
-  public Path getDrawPath() {
-    return new Path(path);
   }
 
   public String getMeasureText() {
@@ -209,7 +236,6 @@ public class EditorOverlayView extends View {
     invalidate();
   }
 
-  /** Ручная установка размера участка обрезки (якорь — левый верхний угол, вписывание в кадр). */
   public void setCropSize(int w, int h) {
     if (mode != CROP || bw <= 0 || bh <= 0)
       return;
@@ -220,6 +246,72 @@ public class EditorOverlayView extends View {
     crop.set(left, top, left + w, top + h);
     notifyCrop();
     invalidate();
+  }
+
+  // ================= Draw API =================
+
+  public void setDrawParams(int color, float widthPx) {
+    drawColor = color;
+    drawWidthPx = Math.max(1, widthPx);
+  }
+
+  public void setDrawColor(int c) {
+    drawColor = c;
+  }
+
+  public void clearDraw() {
+    strokes.clear();
+    drawRedoStack.clear();
+    currentStroke = null;
+    notifyDraw();
+    invalidate();
+  }
+
+  public boolean canDrawUndo() {
+    return !strokes.isEmpty();
+  }
+
+  public boolean canDrawRedo() {
+    return !drawRedoStack.isEmpty();
+  }
+
+  public void drawUndo() {
+    if (strokes.isEmpty())
+      return;
+    drawRedoStack.push(strokes.remove(strokes.size() - 1));
+    currentStroke = null;
+    notifyDraw();
+    invalidate();
+  }
+
+  public void drawRedo() {
+    if (drawRedoStack.isEmpty())
+      return;
+    strokes.add(drawRedoStack.pop());
+    notifyDraw();
+    invalidate();
+  }
+
+  /** Отрисовка всех штрихов в координатах Bitmap (для предпросмотра и штампа). */
+  public void renderDrawTo(Canvas c) {
+    for (Stroke s : strokes) {
+      strokePaint.setColor(s.color);
+      strokePaint.setStrokeWidth(s.widthPx);
+      c.drawPath(s.path, strokePaint);
+    }
+  }
+
+  /** Совместимость: объединённый путь всех штрихов. */
+  public Path getDrawPath() {
+    Path p = new Path();
+    for (Stroke s : strokes)
+      p.addPath(s.path);
+    return p;
+  }
+
+  private void notifyDraw() {
+    if (drawListener != null)
+      drawListener.onDrawChanged(canDrawUndo(), canDrawRedo());
   }
 
   private void notifyCrop() {
@@ -281,7 +373,7 @@ public class EditorOverlayView extends View {
       c.save();
       c.translate(offX, offY);
       c.scale(scaleX, scaleY);
-      c.drawPath(path, drawPaint);
+      renderDrawTo(c);
       c.restore();
     } else if (mode == MEASURE) {
       c.drawLine(toVx(mx1), toVy(my1), toVx(mx2), toVy(my2), linePaint);
@@ -417,10 +509,25 @@ public class EditorOverlayView extends View {
     }
 
     if (mode == DRAW) {
-      if (e.getActionMasked() == MotionEvent.ACTION_DOWN)
-        path.moveTo(bx, by);
-      else if (e.getActionMasked() == MotionEvent.ACTION_MOVE)
-        path.lineTo(bx, by);
+      switch (e.getActionMasked()) {
+        case MotionEvent.ACTION_DOWN:
+          currentStroke = new Stroke(drawColor, drawWidthPx);
+          currentStroke.path.moveTo(bx, by);
+          currentStroke.path.lineTo(bx, by); // точка при тапе (ROUND cap)
+          strokes.add(currentStroke);
+          drawRedoStack.clear();
+          notifyDraw();
+          break;
+        case MotionEvent.ACTION_MOVE:
+          if (currentStroke != null)
+            currentStroke.path.lineTo(bx, by);
+          break;
+        case MotionEvent.ACTION_UP:
+        case MotionEvent.ACTION_CANCEL:
+          currentStroke = null;
+          notifyDraw();
+          break;
+      }
       invalidate();
       return true;
     }
@@ -490,7 +597,6 @@ public class EditorOverlayView extends View {
     return false;
   }
 
-  /** Приоритет захватов: капли линеек → углы → стороны → внутри → новое выделение. */
   private int hitRect(float vx, float vy, Rect r, boolean rulers) {
     float l = toVx(r.left), t = toVy(r.top), rr = toVx(r.right), b = toVy(r.bottom);
     float tol = dp(30);

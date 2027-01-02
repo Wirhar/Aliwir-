@@ -84,6 +84,9 @@ public class ImageEditorActivity extends BaseActivity {
   private String textValue = "";
   private boolean suppressTextWatcher = false;
 
+  private TextView drawWidthLabel;
+  private android.widget.ImageButton btnDrawUndo, btnDrawRedo;
+
   // ==================== Lifecycle ====================
 
   @Override
@@ -156,6 +159,42 @@ public class ImageEditorActivity extends BaseActivity {
     lpTs.leftMargin = gap;
     toolbar.addView(textSizeLabel, lpTs);
 
+    drawWidthLabel = new TextView(this);
+    drawWidthLabel.setTextColor(getColor(R.color.text_primary));
+    drawWidthLabel.setTextSize(14);
+    drawWidthLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+    drawWidthLabel.setPaintFlags(drawWidthLabel.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+    drawWidthLabel.setPadding(dp(8), dp(6), dp(8), dp(6));
+    drawWidthLabel.setVisibility(View.GONE);
+    drawWidthLabel.setOnClickListener(v -> askDrawWidth());
+    android.widget.Toolbar.LayoutParams lpDw = new android.widget.Toolbar.LayoutParams(
+        android.widget.Toolbar.LayoutParams.WRAP_CONTENT,
+        android.widget.Toolbar.LayoutParams.WRAP_CONTENT, Gravity.START);
+    lpDw.leftMargin = gap;
+    toolbar.addView(drawWidthLabel, lpDw);
+
+    btnDrawUndo = new android.widget.ImageButton(this);
+    btnDrawUndo.setImageResource(R.drawable.ic_undo);
+    btnDrawUndo.setBackgroundColor(0);
+    btnDrawUndo.setColorFilter(getColor(R.color.text_primary));
+    btnDrawUndo.setVisibility(View.GONE);
+    btnDrawUndo.setOnClickListener(v -> overlay.drawUndo());
+    android.widget.Toolbar.LayoutParams lpDu = new android.widget.Toolbar.LayoutParams(dp(40),
+        dp(40), Gravity.START);
+    lpDu.leftMargin = dp(8);
+    toolbar.addView(btnDrawUndo, lpDu);
+
+    btnDrawRedo = new android.widget.ImageButton(this);
+    btnDrawRedo.setImageResource(R.drawable.ic_redo);
+    btnDrawRedo.setBackgroundColor(0);
+    btnDrawRedo.setColorFilter(getColor(R.color.text_primary));
+    btnDrawRedo.setVisibility(View.GONE);
+    btnDrawRedo.setOnClickListener(v -> overlay.drawRedo());
+    android.widget.Toolbar.LayoutParams lpDr = new android.widget.Toolbar.LayoutParams(dp(40),
+        dp(40), Gravity.START);
+    lpDr.leftMargin = dp(4);
+    toolbar.addView(btnDrawRedo, lpDr);
+
     image = findViewById(R.id.ie_image);
     overlay = findViewById(R.id.ie_overlay);
     panel = findViewById(R.id.ie_panel);
@@ -174,6 +213,13 @@ public class ImageEditorActivity extends BaseActivity {
     overlay.setOnCropChangedListener((w, h) -> {
       if (cropSizeLabel != null)
         cropSizeLabel.setText(w + "/" + h);
+    });
+
+    overlay.setOnDrawChangedListener((canU, canR) -> {
+      btnDrawUndo.setEnabled(canU);
+      btnDrawUndo.setAlpha(canU ? 1f : 0.35f);
+      btnDrawRedo.setEnabled(canR);
+      btnDrawRedo.setAlpha(canR ? 1f : 0.35f);
     });
 
     // ★ Живое редактирование текста: ввод сразу обновляет предпросмотр
@@ -199,10 +245,7 @@ public class ImageEditorActivity extends BaseActivity {
       @Override
       public void onProgressChanged(SeekBar s, int p, boolean u) {
         textColor = colorForProgress(p);
-        log.log("цвет: p=" + p + " -> 0x" + Integer.toHexString(textColor)
-            + (isNightMode() ? " [тёмная]" : " [светлая]"));
-        syncColorControls();
-        pushTextParams();
+        updateColorChip(); // applyTextColor сам разведёт текст/рисунок
       }
 
       @Override
@@ -654,7 +697,7 @@ public class ImageEditorActivity extends BaseActivity {
   }
 
   private void startDraw() {
-    enterTool(TOOL_DRAW, "Рисунок: рисуйте пальцем · ✓ применить · ✕ отмена");
+    enterTool(TOOL_DRAW, "Рисунок: цвет/ширина в шапке · ↺/↻ штрих · ✓ применить · ✕ отмена");
   }
 
   private void startMeasure() {
@@ -706,9 +749,23 @@ public class ImageEditorActivity extends BaseActivity {
       }
     }
     boolean isText = tool == TOOL_TEXT;
+    boolean isDraw = tool == TOOL_DRAW;
     textSizeLabel.setVisibility(isText ? View.VISIBLE : View.GONE);
     btnRotate.setVisibility(isText ? View.VISIBLE : View.GONE);
-    toolRow2.setVisibility(isText ? View.VISIBLE : View.GONE);
+    drawWidthLabel.setVisibility(isDraw ? View.VISIBLE : View.GONE);
+    btnDrawUndo.setVisibility(isDraw ? View.VISIBLE : View.GONE);
+    btnDrawRedo.setVisibility(isDraw ? View.VISIBLE : View.GONE);
+    toolRow2.setVisibility((isText || isDraw) ? View.VISIBLE : View.GONE);
+    textInput.setVisibility(isText ? View.VISIBLE : View.GONE);
+
+    if (isDraw) {
+      overlay.clearDraw();
+      float defW = Math.max(4, engine.get().getWidth() / 200f);
+      drawWidthLabel.setText((int) defW + "px");
+      overlay.setDrawParams(textColor, defW);
+      colorSeek.setProgress(progressForColor(textColor));
+      updateColorChip();
+    }
 
     image.post(this::syncOverlayMapping);
     invalidateOptionsMenu();
@@ -724,6 +781,9 @@ public class ImageEditorActivity extends BaseActivity {
       cropSizeLabel.setVisibility(View.GONE);
     textSizeLabel.setVisibility(View.GONE);
     btnRotate.setVisibility(View.GONE);
+    drawWidthLabel.setVisibility(View.GONE);
+    btnDrawUndo.setVisibility(View.GONE);
+    btnDrawRedo.setVisibility(View.GONE);
     toolRow2.setVisibility(View.GONE);
     InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
     if (imm != null)
@@ -750,14 +810,10 @@ public class ImageEditorActivity extends BaseActivity {
       refreshImage();
     } else if (t == TOOL_DRAW) {
       Bitmap b = engine.get();
-      if (b != null) {
+      if (b != null && overlay.canDrawUndo()) {
         Bitmap stamp = Bitmap.createBitmap(b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(stamp);
-        Paint pp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        pp.setStyle(Paint.Style.STROKE);
-        pp.setStrokeWidth(6);
-        pp.setColor(0xFFFF0000);
-        c.drawPath(overlay.getDrawPath(), pp);
+        overlay.renderDrawTo(c);
         engine.overlay(stamp, 0, 0);
         stamp.recycle();
       }
@@ -997,8 +1053,36 @@ public class ImageEditorActivity extends BaseActivity {
     colorSeek.setProgressBackgroundTintList(null);
     colorSeek.setProgressDrawable(track);
 
-    // 4) предпросмотр текста — тот же цвет
-    overlay.setTextParams(textValue, parseSizeLabel(), color, textDeg);
+    // 4) предпросмотр — тот же цвет для активного инструмента
+    if (activeTool == TOOL_DRAW)
+      overlay.setDrawParams(color, parseDrawWidth());
+    else
+      overlay.setTextParams(textValue, parseSizeLabel(), color, textDeg);
+  }
+
+  private float parseDrawWidth() {
+    try {
+      return Float.parseFloat(drawWidthLabel.getText().toString().replace("px", "").trim());
+    } catch (Exception e) {
+      return engine.get() != null ? Math.max(4, engine.get().getWidth() / 200f) : 8;
+    }
+  }
+
+  private void askDrawWidth() {
+    EditText in = new EditText(this);
+    in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+    in.setText(String.valueOf((int) parseDrawWidth()));
+    new AlertDialog.Builder(this).setTitle("Ширина линии (px)").setView(in)
+        .setPositiveButton("OK", (d, w) -> {
+          try {
+            int s = Integer.parseInt(in.getText().toString().trim());
+            if (s > 0) {
+              drawWidthLabel.setText(s + "px");
+              overlay.setDrawParams(textColor, s);
+            }
+          } catch (Exception ignored) {
+          }
+        }).setNegativeButton("Отмена", null).show();
   }
 
   /** Контрастная рамка: тёмная для светлого цвета, светлая для тёмного. */
@@ -1051,7 +1135,7 @@ public class ImageEditorActivity extends BaseActivity {
       return;
     getWindow().getDecorView().setForceDarkAllowed(false);
     View[] views = { image, overlay, colorChip, colorSeek, toolRow2, findViewById(R.id.ie_toolbar),
-        panel, panelScroll };
+        panel, panelScroll, drawWidthLabel, btnDrawUndo, btnDrawRedo };
     for (View v : views)
       if (v != null)
         v.setForceDarkAllowed(false);
